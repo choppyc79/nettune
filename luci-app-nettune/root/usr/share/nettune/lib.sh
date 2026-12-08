@@ -73,12 +73,14 @@ nt_mask() {
 	printf '%x\n' "$m"
 }
 
-# IRQ numbers of port $1: the MSI vectors of its PCI device, else the lines naming it in /proc/interrupts
+# IRQ numbers of port $1: the MSI vectors of its PCI device, else the lines in /proc/interrupts
+# naming the port or its device (platform NICs, e.g. ipqess: c080000.ethernet:rxq0)
 nt_irqs() {
-	local d=/sys/class/net/$1/device/msi_irqs
-	if [ -d "$d" ]; then
-		ls "$d"
+	local d=/sys/class/net/$1/device
+	if [ -d "$d/msi_irqs" ]; then
+		ls "$d/msi_irqs"
 	else
-		awk -v p="$1" '{ n = $NF; sub(/[:-].*/, "", n); if (n == p) { sub(/:/, "", $1); print $1 } }' /proc/interrupts
+		awk -v p="$1" -v q="$(basename "$(readlink -f "$d")")" \
+			'{ n = $NF; sub(/[:-].*/, "", n); if (n == p || n == q) { sub(/:/, "", $1); print $1 } }' /proc/interrupts
 	fi
 }
