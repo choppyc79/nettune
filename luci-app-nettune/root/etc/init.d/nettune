@@ -253,7 +253,7 @@ start_service() {
 		svc irqbalance "$ib"
 	}
 
-	logger -t nettune "${quiet:-started}: ports=$n governor=$governor steering=$steering rps=$rpsmask" \
+	logger -t nettune "${quiet:-started}: version=$(cat /usr/share/nettune/version 2>/dev/null) ports=$n governor=$governor steering=$steering rps=$rpsmask" \
 		"rfs=$c irq=$irq packet_steering=$packet_steering"
 }
 
