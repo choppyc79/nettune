@@ -1,5 +1,5 @@
 #!/bin/sh
-# /usr/libexec/nettune-call status|check|update|packages|install PKG - JSON backend for luci-app-nettune
+# /usr/libexec/nettune-call status|check|update|packages|install PKG|remove PKG - JSON backend for luci-app-nettune
 
 . /usr/share/libubox/jshn.sh
 . /usr/share/nettune/lib.sh
@@ -8,7 +8,7 @@ URL=https://raw.githubusercontent.com/choppyc79/nettune/main
 VER=/usr/share/nettune/version
 INIT=/etc/init.d/nettune
 TMP=/tmp/nettune-install.sh
-# optional packages the Software tab offers
+# packages nettune installs with itself; the Software tab installs or removes them
 PKGS="irqbalance ethtool luci-app-irqbalance"
 
 r() { cat "$1" 2>/dev/null; }
@@ -150,22 +150,31 @@ packages() {
 	json_close_array
 }
 
-# install optional package $1 with apk (OpenWrt 25.12 on) or opkg, under LuCI's package lock
-install() {
-	local p=$1 out
+# install (refreshing the package lists first) or remove package $2 with apk (OpenWrt 25.12 on)
+# or opkg, under LuCI's package lock
+pkg() {
+	local a=$1 p=$2 out want=0 did=removed
 
 	case " $PKGS " in *" $p "*) ;; *) json_add_string error "Not a nettune package: $p"; return ;; esac
-	if [ -x /usr/bin/apk ]; then set -- apk add "$p"; else set -- opkg install "$p"; fi
+	if [ "$a" = install ]; then
+		want=1 did=installed
+		if [ -x /usr/bin/apk ]; then set -- apk add "$p"; else set -- opkg install "$p"; fi
+		out=$({ flock 9; "$1" update; "$@"; } 9>/tmp/ipkg.lock 2>&1)
+	else
+		# luci-app-irqbalance needs irqbalance, so it goes too
+		set -- "$p"
+		if [ "$p" = irqbalance ] && has luci-app-irqbalance; then set -- luci-app-irqbalance "$p"; fi
+		if [ -x /usr/bin/apk ]; then set -- apk del "$@"; else set -- opkg remove "$@"; fi
+		out=$({ flock 9; "$@"; } 9>/tmp/ipkg.lock 2>&1)
+	fi
 
-	# refresh the package lists first: "apk update; apk add PKG" or "opkg update; opkg install PKG"
-	out=$({ flock 9; "$1" update; "$@"; } 9>/tmp/ipkg.lock 2>&1)
-	if has "$p"; then
-		json_add_boolean installed 1
-		logger -t nettune "installed package $p"
-		# so a new irqbalance or ethtool is put to use straight away
+	if [ "$(yn has "$p")" = "$want" ]; then
+		json_add_boolean installed "$want"
+		logger -t nettune "$did package $p"
+		# re-apply so the tuning matches what is installed now
 		[ -f /var/run/nettune.applied ] && "$INIT" reload >/dev/null 2>&1
 	else
-		logger -t nettune "installing package $p failed"
+		logger -t nettune "${a%e}ing package $p failed"
 		json_add_string error "$(echo "$out" | tail -n 4)"
 	fi
 }
@@ -176,7 +185,7 @@ new=
 json_init
 case "$1" in
 	status|check|update|packages) "$1" ;;
-	install) install "$2" ;;
-	*) echo "usage: $0 status|check|update|packages|install PKG" >&2; exit 1 ;;
+	install|remove) pkg "$1" "$2" ;;
+	*) echo "usage: $0 status|check|update|packages|install PKG|remove PKG" >&2; exit 1 ;;
 esac
 json_dump

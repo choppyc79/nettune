@@ -31,7 +31,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 |---|---|---|
 | CPU governor | `performance` | Any governor the device offers, or leave it alone. |
 
-**Port features** (need the `ethtool` package, which the Software tab can install; all default to "do not change")
+**Port features** (need the `ethtool` package; all default to "do not change")
 
 | Setting | Meaning |
 |---|---|
@@ -88,7 +88,7 @@ At boot, with start at boot enabled, the tuning is applied as soon as the first 
 
 While the tuning is applied it is also re-applied whenever a network device appears (`/etc/hotplug.d/net/99-nettune`). That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events: the rockchip target's `40-net-smp-affinity` re-sets the interrupt CPUs of the ports every time, for example when `pppoe-wan` or an `ifb` device is created after boot.
 
-**Software** lists the packages nettune uses and installs a missing one with the router's own package manager, `apk` on OpenWrt 25.12 and later or `opkg` before that. `irqbalance` and `luci-app-irqbalance` are installed with nettune, so the tab is for `ethtool` or for one that failed to install then:
+**Software** lists the packages nettune uses, with an Install or Remove button for each, using the router's own package manager: `apk` on OpenWrt 25.12 and later, `opkg` before that. All three are installed with nettune, and nettune turns irqbalance on and off as the Tuning tab needs. Any of them can be removed: nettune still works, and the settings that need a removed package do nothing.
 
 | Package | Used for |
 |---|---|
@@ -96,19 +96,19 @@ While the tuning is applied it is also re-applied whenever a network device appe
 | `ethtool` | The Port features tab. |
 | `luci-app-irqbalance` | A LuCI page for irqbalance's own settings. |
 
-Install refreshes the package lists first, so the router needs internet access. If the tuning is applied it is re-applied afterwards, so the new package is used straight away.
+Install refreshes the package lists first, so the router needs internet access. Removing `irqbalance` removes `luci-app-irqbalance` too, since that needs it. If the tuning is applied it is re-applied after either, so it matches what is installed.
 
-**Advanced** has the updater and the output of `/usr/sbin/nettune-status`, which also works over SSH.
+**Advanced** has the update settings and the output of `/usr/sbin/nettune-status`, which also works over SSH.
 
 Syslog (`logread -e nettune`) gets one line per port and one summary line on `start`, one `re-applied` line on Save & Apply, a hotplug re-apply or a boot that finds it already applied, one line on `stop`, and one line when nettune is installed, updated or removed.
 
 ## Updating
 
-On the Advanced tab, **Check for updates** compares the installed version with the one on `main`. If `main` is newer, an **Update to x.y.z** button appears.
+When a nettune page opens, the browser asks the router for the version on `main`, once per login session; nothing runs on the router in the background. If `main` is newer, a notice at the top of the Overview tab offers the update, and **Update...** asks for confirmation before anything is installed. The Advanced tab shows the same, with **Check now** and the **Check for updates automatically** setting (`option update_check`, on by default) to turn the automatic check off.
 
-Update downloads `install.sh` from `main`, syntax-checks it and runs it, then reloads the page. It replaces the scripts and LuCI files, and installs `irqbalance` and `luci-app-irqbalance` if they are missing. Your settings and the tuning in effect are not touched: press Re-apply afterwards to run the new script.
+Update downloads `install.sh` from `main`, syntax-checks it and runs it, then reloads the page. It replaces the scripts and LuCI files. Your settings and the tuning in effect are not touched: press Re-apply afterwards to run the new script.
 
-Nothing contacts GitHub until you press one of those buttons, and nothing contacts the package feeds until you press Install on the Software tab.
+With automatic checks off, nothing contacts GitHub until you press Check now. Nothing contacts the package feeds except the install below and the Install button on the Software tab.
 
 ## Install on a running router
 
@@ -120,7 +120,7 @@ Then reload the LuCI page (Ctrl+F5 if the menu entry does not show).
 
 The script copies the files into place, adds them to `/etc/sysupgrade.conf` so they survive a sysupgrade, clears the LuCI cache and reloads rpcd. An existing `/etc/config/nettune` is never overwritten.
 
-It also installs `irqbalance` and `luci-app-irqbalance` if they are missing, refreshing the package lists first, so the router needs internet access. If that fails nettune is still installed: the failure is printed and logged, and the Software tab can install them later. Remove leaves both packages installed.
+On a first install, or an update from before 2.3.0, it also installs `irqbalance`, `ethtool` and `luci-app-irqbalance` if they are missing, refreshing the package lists first, so the router needs internet access. If that fails nettune is still installed: the failure is printed and logged, and the Software tab can install them later. Later updates leave them alone, so one removed on the Software tab stays removed. Remove leaves all three installed.
 
 It does not start or enable `nettune`: use Apply and the boot button on the Overview tab.
 
@@ -142,11 +142,11 @@ echo 'src-git nettune https://github.com/choppyc79/nettune.git' >>feeds.conf.def
 ./scripts/feeds install luci-app-nettune
 ```
 
-Then select **LuCI → Applications → luci-app-nettune** in `make menuconfig`. It depends on `irqbalance` (packages feed) and `luci-app-irqbalance` (luci feed), which are selected with it.
+Then select **LuCI → Applications → luci-app-nettune** in `make menuconfig`. Select `irqbalance`, `ethtool` and `luci-app-irqbalance` as well. The package does not depend on them, so they can still be removed on the Software tab.
 
 Installed as a package, the init script is enabled by the standard package postinst, so it runs at boot unless you disable it. `/etc/config/nettune` is a conffile. The Update button still works there: it writes the newer files over the packaged ones.
 
-Image Builder: add `irqbalance luci-app-irqbalance` to `PACKAGES`, copy `luci-app-nettune/htdocs/*` to `files/www/` and `luci-app-nettune/root/*` to `files/`. Add an `/etc/rc.d/S99nettune` symlink to `../init.d/nettune` if it should run at first boot.
+Image Builder: add `irqbalance ethtool luci-app-irqbalance` to `PACKAGES`, copy `luci-app-nettune/htdocs/*` to `files/www/` and `luci-app-nettune/root/*` to `files/`. Add an `/etc/rc.d/S99nettune` symlink to `../init.d/nettune` if it should run at first boot.
 
 ## Layout
 
@@ -159,12 +159,13 @@ luci-app-nettune/
     tuning.js                               Tuning tab
     software.js                             Software tab
     advanced.js                             Advanced tab
+  htdocs/luci-static/resources/nettune/update.js   update check, notice and install, shared by the tabs
   root/etc/config/nettune                   settings
   root/etc/init.d/nettune                   init script (procd, reloads on config change)
   root/etc/hotplug.d/iface/99-nettune       applies at the first ifup after boot
   root/etc/hotplug.d/net/99-nettune         re-applies when a network device appears
   root/usr/sbin/nettune-status              text status
-  root/usr/libexec/nettune-call             JSON backend: status, check, update, packages, install
+  root/usr/libexec/nettune-call             JSON backend: status, check, update, packages, install, remove
   root/usr/share/nettune/lib.sh             shared shell functions: ports, CPUs, interrupts, sysctls
   root/usr/share/nettune/version            version, compared by the updater
   root/lib/upgrade/keep.d/nettune           keeps the saved state across sysupgrade

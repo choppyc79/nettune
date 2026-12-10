@@ -3,6 +3,7 @@
 'require dom';
 'require fs';
 'require ui';
+'require nettune.update as update';
 
 const INIT = '/etc/init.d/nettune';
 const CALL = '/usr/libexec/nettune-call';
@@ -194,7 +195,13 @@ return view.extend({
 	},
 
 	render(st) {
+		const note = E('div');
+
+		// GitHub is asked after the page is up, so a slow or missing connection never holds it
+		update.auto().then(u => dom.content(note, update.notice(u)));
+
 		return E([], [
+			note,
 			E('h2', 'nettune'),
 			E('div', { 'class': 'cbi-map-descr' },
 				_('nettune tunes how this router handles network traffic: which CPU cores process packets and take the network ports\' interrupts, how fast the cores run, and a few port and connection settings.')),

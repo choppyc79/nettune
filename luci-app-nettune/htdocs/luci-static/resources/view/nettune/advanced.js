@@ -3,6 +3,8 @@
 'require dom';
 'require fs';
 'require ui';
+'require form';
+'require nettune.update as update';
 
 const CALL = '/usr/libexec/nettune-call';
 const REPO = 'https://github.com/choppyc79/nettune';
@@ -37,7 +39,7 @@ return view.extend({
 		const btns = [ E('button', {
 			'class': 'btn cbi-button cbi-button-action',
 			'click': ui.createHandlerFn(this, 'handleCheck')
-		}, _('Check for updates')) ];
+		}, _('Check now')) ];
 
 		if (u) {
 			rows.push(row(_('Latest version'), u.latest));
@@ -48,9 +50,9 @@ return view.extend({
 			if (u.available)
 				btns.push(' ', E('button', {
 					'class': 'btn cbi-button cbi-button-apply',
-					'click': ui.createHandlerFn(this, 'handleUpdate'),
+					'click': ui.createHandlerFn(update, 'ask', u),
 					'disabled': ro
-				}, _('Update to %s').format(u.latest)));
+				}, _('Update to %s...').format(u.latest)));
 		}
 
 		rows.push(row(_('Source'), E('a', { 'href': REPO, 'target': '_blank', 'rel': 'noreferrer' }, REPO)));
@@ -63,52 +65,37 @@ return view.extend({
 	},
 
 	handleCheck() {
-		return call('check').then(L.bind(function(u) {
-			if (u.error)
-				throw new Error(u.error);
-
+		return update.check(true).then(L.bind(function(u) {
 			this.show(u.installed, u);
 		}, this)).catch(fail.bind(null, _('Update check failed')));
 	},
 
-	handleUpdate() {
-		return fs.exec_direct(CALL, [ 'update' ], 'json').then(L.bind(function(u) {
-			if (u.error)
-				throw new Error(u.error);
-
-			if (!u.updated)
-				return this.show(u.installed, { latest: u.latest, available: false });
-
-			ui.addNotification(null, E('p', _('Updated to %s. Reloading the page...').format(u.installed)), 'info');
-
-			// refresh the browser's cached copies of the views before reloading
-			const v = L.env.resource_version ? '?v=' + L.env.resource_version : '';
-
-			return Promise.all([ 'overview', 'tuning', 'software', 'advanced' ].map(n =>
-				fetch('%s/view/nettune/%s.js%s'.format(L.env.base_url, n, v), { cache: 'reload' }).catch(() => null)
-			)).then(() => window.setTimeout(() => window.location.reload(), 1500));
-		}, this)).catch(fail.bind(null, _('Update failed')));
-	},
-
 	render(data) {
 		const status = (data[1].stdout || '').trim();
+		const m = new form.Map('nettune', 'nettune');
+		const s = m.section(form.NamedSection, 'main', 'nettune', _('Update'),
+			_('Updates come from the main branch on GitHub. With automatic checks on, the latest version is looked up once per login when a nettune page opens, and a notice offers the update; nothing is installed until you confirm it.'));
+		const o = s.option(form.Flag, 'update_check', _('Check for updates automatically'));
 
-		return E([], [
-			E('h2', 'nettune'),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', _('Update')),
-				E('div', { 'class': 'cbi-section-descr' },
-					_('Updates come from the main branch on GitHub and replace the scripts and these pages. Your settings and the tuning in effect are not touched: press Re-apply on the Overview tab afterwards to run the new script.')),
-				E('div', { 'id': 'nettune-update' }, this.update(data[0].version, null))
-			]),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', _('Details')),
-				E('pre', {}, status || _('Could not run /usr/sbin/nettune-status.'))
-			])
-		]);
-	},
+		o.default = '1';
+		o.rmempty = false;
 
-	handleSave: null,
-	handleSaveApply: null,
-	handleReset: null
+		update.auto().then(L.bind(function(u) {
+			if (u)
+				this.show(u.installed, u);
+		}, this));
+
+		return m.render().then(L.bind(function(node) {
+			node.querySelector('.cbi-section').appendChild(
+				E('div', { 'id': 'nettune-update' }, this.update(data[0].version, null)));
+
+			return E([], [
+				node,
+				E('div', { 'class': 'cbi-section' }, [
+					E('h3', _('Details')),
+					E('pre', {}, status || _('Could not run /usr/sbin/nettune-status.'))
+				])
+			]);
+		}, this));
+	}
 });

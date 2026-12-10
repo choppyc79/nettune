@@ -21,7 +21,8 @@
 				"/etc/init.d/nettune enable": [ "exec" ],
 				"/etc/init.d/nettune disable": [ "exec" ],
 				"/usr/libexec/nettune-call update": [ "exec" ],
-				"/usr/libexec/nettune-call install *": [ "exec" ]
+				"/usr/libexec/nettune-call install *": [ "exec" ],
+				"/usr/libexec/nettune-call remove *": [ "exec" ]
 			},
 			"uci": [ "nettune" ]
 		}
