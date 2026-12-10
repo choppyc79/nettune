@@ -5,7 +5,7 @@ URL=https://raw.githubusercontent.com/choppyc79/nettune/main/luci-app-nettune
 KEEP=/etc/sysupgrade.conf
 INIT=/etc/init.d/nettune
 # installed with nettune when missing; left in place on remove
-PKGS="irqbalance luci-app-irqbalance"
+PKGS="irqbalance ethtool luci-app-irqbalance"
 # version goes last, so a failed run never claims the new version
 SRC="root/etc/config/nettune
 root/usr/share/nettune/lib.sh
@@ -19,6 +19,7 @@ htdocs/luci-static/resources/view/nettune/overview.js
 htdocs/luci-static/resources/view/nettune/tuning.js
 htdocs/luci-static/resources/view/nettune/software.js
 htdocs/luci-static/resources/view/nettune/advanced.js
+htdocs/luci-static/resources/nettune/update.js
 root/usr/share/luci/menu.d/luci-app-nettune.json
 root/usr/share/rpcd/acl.d/luci-app-nettune.json
 root/usr/share/nettune/version"
@@ -89,7 +90,10 @@ else
 		*)      logger -t nettune "updated $old -> $new" ;;
 	esac
 
-	# missing PKGS: apk (OpenWrt 25.12 on) or opkg, under LuCI's package lock;
+	# missing PKGS: only on a first install or from before 2.3.0, so a package removed on the
+	# Software tab stays removed
+	case "$old" in ''|1.*|2.[0-2].*) ;; *) PKGS= ;; esac
+	# apk (OpenWrt 25.12 on) or opkg, under LuCI's package lock;
 	# nettune works without them, so a failure is logged and reported but the install goes on
 	need=
 	for p in $PKGS; do has "$p" || need="$need $p"; done

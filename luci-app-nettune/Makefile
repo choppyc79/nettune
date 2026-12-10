@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=nettune: CPU governor, RPS/XPS/RFS, NIC interrupts and port features, with LuCI pages
-LUCI_DEPENDS:=+luci-base +irqbalance +luci-app-irqbalance
+LUCI_DEPENDS:=+luci-base
 LUCI_PKGARCH:=all
 
 PKG_VERSION:=$(strip $(shell cat $(CURDIR)/root/usr/share/nettune/version))
