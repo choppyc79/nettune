@@ -19,6 +19,11 @@ function label(ok, yes, no) {
 	return E('span', { 'class': 'label ' + (ok ? 'success' : 'warning') }, ok ? yes : no);
 }
 
+// green dot for yes, red for no; the title keeps it readable without colour
+function dot(ok) {
+	return E('span', { 'title': ok ? _('Yes') : _('No'), 'style': 'color:' + (ok ? '#2ea043' : '#e5534b') }, '●');
+}
+
 function tile(title, body) {
 	return E('div', { 'class': 'ifacebox', 'style': 'margin:0 .7em .7em 0;min-width:11em' }, [
 		// no ifacebox-head: its fixed light background stays white on dark themes
@@ -147,8 +152,8 @@ return view.extend({
 				mixed ? (c.fast ? _('Fast core') : _('Efficiency core')) : '-',
 				c.mhz ? _('%s GHz').format((c.mhz / 1000).toFixed(2)) : '-',
 				c.governor || '-',
-				rps[c.id] ? '●' : '-',
-				irq[c.id] ? '●' : '-'
+				dot(rps[c.id]),
+				dot(irq[c.id])
 			]));
 	},
 
