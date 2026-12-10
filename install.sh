@@ -4,6 +4,8 @@
 URL=https://raw.githubusercontent.com/choppyc79/nettune/main/luci-app-nettune
 KEEP=/etc/sysupgrade.conf
 INIT=/etc/init.d/nettune
+# installed with nettune when missing; left in place on remove
+PKGS="irqbalance luci-app-irqbalance"
 # version goes last, so a failed run never claims the new version
 SRC="root/etc/config/nettune
 root/usr/share/nettune/lib.sh
@@ -35,6 +37,8 @@ VER=/usr/share/nettune/version
 old=$(cat "$VER" /usr/share/r6s-tune/version 2>/dev/null | head -n1)
 
 keep() { grep -qxF "$1" "$KEEP" 2>/dev/null || echo "$1" >>"$KEEP"; }
+# package $1 is installed: the opkg or apk database lists it
+has() { [ -f "/usr/lib/opkg/info/$1.control" ] || grep -qsx "P:$1" /lib/apk/db/installed; }
 
 # put the pre-tune settings back before the script goes
 [ "$1" = remove ] && for i in "$INIT" "$OLDINIT"; do
@@ -84,6 +88,27 @@ else
 		"$new") logger -t nettune "reinstalled $new" ;;
 		*)      logger -t nettune "updated $old -> $new" ;;
 	esac
+
+	# missing PKGS: apk (OpenWrt 25.12 on) or opkg, under LuCI's package lock;
+	# nettune works without them, so a failure is logged and reported but the install goes on
+	need=
+	for p in $PKGS; do has "$p" || need="$need $p"; done
+	[ -n "$need" ] && {
+		flock 9
+		if [ -x /usr/bin/apk ]; then
+			apk update; for p in $need; do apk add "$p"; done
+		else
+			opkg update; for p in $need; do opkg install "$p"; done
+		fi
+	} 9>/tmp/ipkg.lock >/dev/null 2>&1
+	for p in $need; do
+		if has "$p"; then
+			logger -t nettune "installed package $p"
+		else
+			logger -t nettune "installing package $p failed"
+			echo "failed: package $p, install it from the Software tab" >&2
+		fi
+	done
 
 	# before 2.2.0: a list of RSS drivers, and saved sysctl values as sc_ variables
 	uci -q delete nettune.main.rss_drivers && uci commit nettune

@@ -88,13 +88,13 @@ At boot, with start at boot enabled, the tuning is applied as soon as the first 
 
 While the tuning is applied it is also re-applied whenever a network device appears (`/etc/hotplug.d/net/99-nettune`). That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events: the rockchip target's `40-net-smp-affinity` re-sets the interrupt CPUs of the ports every time, for example when `pppoe-wan` or an `ifb` device is created after boot.
 
-**Software** lists the optional packages nettune can use and installs a missing one with the router's own package manager, `apk` on OpenWrt 25.12 and later or `opkg` before that:
+**Software** lists the packages nettune uses and installs a missing one with the router's own package manager, `apk` on OpenWrt 25.12 and later or `opkg` before that. `irqbalance` and `luci-app-irqbalance` are installed with nettune, so the tab is for `ethtool` or for one that failed to install then:
 
 | Package | Used for |
 |---|---|
 | `irqbalance` | The Automatic and irqbalance choices for NIC interrupts. |
 | `ethtool` | The Port features tab. |
-| `luci-app-irqbalance` | A LuCI page for irqbalance's own settings. Optional. |
+| `luci-app-irqbalance` | A LuCI page for irqbalance's own settings. |
 
 Install refreshes the package lists first, so the router needs internet access. If the tuning is applied it is re-applied afterwards, so the new package is used straight away.
 
@@ -106,7 +106,7 @@ Syslog (`logread -e nettune`) gets one line per port and one summary line on `st
 
 On the Advanced tab, **Check for updates** compares the installed version with the one on `main`. If `main` is newer, an **Update to x.y.z** button appears.
 
-Update downloads `install.sh` from `main`, syntax-checks it and runs it, then reloads the page. It replaces the scripts and LuCI files only. Your settings and the tuning in effect are not touched: press Re-apply afterwards to run the new script.
+Update downloads `install.sh` from `main`, syntax-checks it and runs it, then reloads the page. It replaces the scripts and LuCI files, and installs `irqbalance` and `luci-app-irqbalance` if they are missing. Your settings and the tuning in effect are not touched: press Re-apply afterwards to run the new script.
 
 Nothing contacts GitHub until you press one of those buttons, and nothing contacts the package feeds until you press Install on the Software tab.
 
@@ -118,7 +118,11 @@ wget -qO- https://raw.githubusercontent.com/choppyc79/nettune/main/install.sh | 
 
 Then reload the LuCI page (Ctrl+F5 if the menu entry does not show).
 
-The script copies the files into place, adds them to `/etc/sysupgrade.conf` so they survive a sysupgrade, clears the LuCI cache and reloads rpcd. An existing `/etc/config/nettune` is never overwritten. It does not start or enable `nettune`: use Apply and the boot button on the Overview tab.
+The script copies the files into place, adds them to `/etc/sysupgrade.conf` so they survive a sysupgrade, clears the LuCI cache and reloads rpcd. An existing `/etc/config/nettune` is never overwritten.
+
+It also installs `irqbalance` and `luci-app-irqbalance` if they are missing, refreshing the package lists first, so the router needs internet access. If that fails nettune is still installed: the failure is printed and logged, and the Software tab can install them later. Remove leaves both packages installed.
+
+It does not start or enable `nettune`: use Apply and the boot button on the Overview tab.
 
 **Coming from r6s-tune:** the same command takes over. It keeps the saved pre-tune state and the boot setting, re-applies if the tuning was live, and removes the `r6s-tune` files.
 
@@ -138,11 +142,11 @@ echo 'src-git nettune https://github.com/choppyc79/nettune.git' >>feeds.conf.def
 ./scripts/feeds install luci-app-nettune
 ```
 
-Then select **LuCI → Applications → luci-app-nettune** in `make menuconfig`.
+Then select **LuCI → Applications → luci-app-nettune** in `make menuconfig`. It depends on `irqbalance` (packages feed) and `luci-app-irqbalance` (luci feed), which are selected with it.
 
 Installed as a package, the init script is enabled by the standard package postinst, so it runs at boot unless you disable it. `/etc/config/nettune` is a conffile. The Update button still works there: it writes the newer files over the packaged ones.
 
-Image Builder: copy `luci-app-nettune/htdocs/*` to `files/www/` and `luci-app-nettune/root/*` to `files/`. Add an `/etc/rc.d/S99nettune` symlink to `../init.d/nettune` if it should run at first boot.
+Image Builder: add `irqbalance luci-app-irqbalance` to `PACKAGES`, copy `luci-app-nettune/htdocs/*` to `files/www/` and `luci-app-nettune/root/*` to `files/`. Add an `/etc/rc.d/S99nettune` symlink to `../init.d/nettune` if it should run at first boot.
 
 ## Layout
 
