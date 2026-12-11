@@ -99,6 +99,50 @@ nic_put() {
 	nic_set "$1" "$2" "$3"
 }
 
+# $1=port: its netifd device section
+dev_sec() {
+	local s
+	for s in $(uci -X -q show network | sed -n 's/^network\.\([^.=]*\)=device$/\1/p'); do
+		[ "$(uci -q get "network.$s.name")" = "$1" ] && echo "$s" && return
+	done
+}
+
+# $1=port $2=speed in Mb/s: netifd then advertises only that speed, full duplex, autoneg kept.
+# The section (made if missing) and its old speed/duplex go in the snapshot as a "#link" line
+link_set() {
+	local s m=kept
+	s=$(dev_sec "$1")
+	[ -n "$s" ] || { s=$(uci -q add network device) && uci -q set "network.$s.name=$1" && m=made; }
+	[ -n "$s" ] || return 0
+	grep -q "^#link $1 " "$STATE" ||
+		echo "#link $1 $m $(uci -q get "network.$s.speed" || echo -) $(uci -q get "network.$s.duplex" || echo -)" >>"$STATE"
+	[ "$(uci -q get "network.$s.speed")" = "$2" ] && [ "$(uci -q get "network.$s.duplex")" = 1 ] && return 0
+	uci -q set "network.$s.speed=$2"
+	uci -q set "network.$s.duplex=1"
+	net=1
+}
+
+# $1=port $2=made|kept $3=speed $4=duplex ('-' = unset): put its device section back
+link_back() {
+	local s
+	s=$(dev_sec "$1")
+	[ -n "$s" ] || return 0
+	if [ "$2" = made ]; then
+		uci -q delete "network.$s"
+	else
+		if [ "$3" = - ]; then uci -q delete "network.$s.speed"; else uci -q set "network.$s.speed=$3"; fi
+		if [ "$4" = - ]; then uci -q delete "network.$s.duplex"; else uci -q set "network.$s.duplex=$4"; fi
+	fi
+	net=1
+}
+
+# changed device sections: netifd re-reads them and renegotiates those links
+net_apply() {
+	[ -n "$net" ] || return 0
+	uci -q commit network
+	ubus call network reload
+}
+
 # $1=sysfs dir of a port, then the XPS CPUs: spread them over its tx queues (none = off)
 xps_put() {
 	local d=$1 q c p m i=0 n=0
@@ -147,6 +191,7 @@ load_config() {
 	config_get pause main pause keep
 	config_get gro main gro keep
 	config_get nic_ports main nic_ports
+	config_get link_speed main link_speed keep
 
 	# 2.0.0 called this option irqbalance, with on instead of irqbalance
 	[ -n "$irq" ] || {
@@ -154,12 +199,13 @@ load_config() {
 		[ "$irq" = on ] && irq=irqbalance
 	}
 	case "$rfs_flows" in ''|*[!0-9]*) rfs_flows=128 ;; esac
+	case "$link_speed" in ''|*[!0-9]*) link_speed=keep ;; esac
 }
 
 start_service() {
 	local governor steering rps rps_cpus xps xps_cpus rfs_flows packet_steering
-	local irq irq_pin irq_pin_cpus eee pause gro nic_ports
-	local f d dev drv nq ncpu hw m i v rpsmask xpslist irqlist pinned ib rss=0 c=0 n=0 k=0
+	local irq irq_pin irq_pin_cpus eee pause gro nic_ports link_speed
+	local f d dev drv nq ncpu hw m i v rpsmask xpslist irqlist pinned ib net rss=0 c=0 n=0 k=0
 
 	# one run at a time: boot, LuCI and the hotplug script can all ask for one
 	procd_lock
@@ -182,6 +228,20 @@ start_service() {
 		uci_put network.globals.packet_steering 0
 		svc packet_steering 0
 	}
+
+	# link speed, on the selected ports (none selected = all of them); a port no longer
+	# limited gets its device section back. Done first, as netifd renegotiates the links
+	for dev in $(nt_ports); do
+		v=keep
+		case " ${nic_ports:-$dev} " in *" $dev "*) v=$link_speed ;; esac
+		if [ "$v" != keep ]; then
+			link_set "$dev" "$v"
+		elif grep -q "^#link $dev " "$STATE"; then
+			link_back $(sed -n "s/^#link \($dev .*\)/\1/p" "$STATE")
+			sed -i "/^#link $dev /d" "$STATE"
+		fi
+	done
+	net_apply
 
 	# truncated, never removed: the hotplug scripts go by whether it exists
 	irq_reset
@@ -254,7 +314,7 @@ start_service() {
 	}
 
 	logger -t nettune "${quiet:-started}: version=$(cat /usr/share/nettune/version 2>/dev/null) ports=$n governor=$governor steering=$steering rps=$rpsmask" \
-		"rfs=$c irq=$irq packet_steering=$packet_steering"
+		"rfs=$c irq=$irq packet_steering=$packet_steering link_speed=$link_speed"
 }
 
 # Save & Apply in LuCI (or reload_config) re-applies while the service is started
@@ -276,7 +336,7 @@ boot() {
 }
 
 stop_service() {
-	local f dev v ps_uci ps_boot irq_uci irq_boot gov m_gov m_ps m_irq r=
+	local f dev v ps_uci ps_boot irq_uci irq_boot gov m_gov m_ps m_irq net r=
 
 	irq_reset
 	rm -f "$LIVE"
@@ -319,6 +379,12 @@ stop_service() {
 		nic_set "$dev" "$f" "$v"
 	done
 	grep -q '^#nic ' "$STATE" && r="$r nic-features"
+	# not a pipe: net must reach net_apply
+	for dev in $(sed -n 's/^#link \([^ ]*\) .*/\1/p' "$STATE"); do
+		link_back $(sed -n "s/^#link \($dev .*\)/\1/p" "$STATE")
+	done
+	net_apply
+	[ -n "$net" ] && r="$r link-speed"
 
 	rm -f "$STATE"
 	logger -t nettune "stopped: queues reset, restored${r:- nothing else}"

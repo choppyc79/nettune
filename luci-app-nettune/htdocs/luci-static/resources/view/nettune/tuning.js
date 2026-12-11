@@ -15,6 +15,11 @@ function range(list) {
 		: ids.join(', ');
 }
 
+// 2500 -> "2.5 Gb/s", 100 -> "100 Mb/s"
+function mbps(v) {
+	return v >= 1000 ? '%s Gb/s'.format(v / 1000) : '%d Mb/s'.format(v);
+}
+
 return view.extend({
 	load() {
 		return L.resolveDefault(fs.exec('/usr/libexec/nettune-call', [ 'status' ]).then(res => JSON.parse(res.stdout)), {});
@@ -113,10 +118,19 @@ return view.extend({
 		pick('steer', 'xps', _('Transmit CPUs (XPS)'),
 			_('The CPUs that send on each transmit queue. Only has an effect on ports with more than one TX queue.'));
 
-		o = s.taboption('steer', form.Value, 'rfs_flows', _('RFS flows per queue'),
-			_('Keeps a connection on the CPU where its program runs. Only helps traffic that ends on the router itself; 0 turns it off.'));
-		o.datatype = 'uinteger';
+		o = s.taboption('steer', form.ListValue, 'rfs_flows', _('RFS flows per queue'),
+			_('Keeps a connection on the CPU where its program runs. Only helps traffic that ends on the router itself, such as a VPN, proxy or file sharing; more entries suit more of those connections at once. The kernel rounds the size up to a power of two.'));
+		o.value('0', _('Off'));
+		[ 128, 256, 512, 1024, 2048, 4096, 8192 ].forEach(v => o.value(String(v),
+			v == 128 ? _('%d (default, light use)').format(v) : v == 8192 ? _('%d (busy server)').format(v) : String(v)));
 		o.default = '128';
+		// keep a value set by hand before this was a list
+		o.load = function(sid) {
+			const v = this.super('load', [ sid ]);
+			if (v != null && !this.keylist.includes(v))
+				this.value(v);
+			return v;
+		};
 
 		o = s.taboption('steer', form.ListValue, 'packet_steering', _('OpenWrt packet steering'),
 			_('OpenWrt\'s own packet steering rewrites these masks on network events, so it should be off while steering is set here.'));
@@ -151,11 +165,22 @@ return view.extend({
 
 		/* port features */
 
-		if (st.ethtool) {
-			o = s.taboption('nic', form.MultiValue, 'nic_ports', _('Ports'),
-				_('The ports these three settings apply to. None selected means all of them.'));
-			ports.forEach(p => o.value(p.name, '%s (%s)'.format(p.name, p.driver)));
+		o = s.taboption('nic', form.MultiValue, 'nic_ports', _('Ports'),
+			_('The ports these settings apply to. None selected means all of them.'));
+		ports.forEach(p => o.value(p.name, '%s (%s%s)'.format(p.name, p.driver,
+			p.speed > 0 ? ', ' + _('now %s').format(mbps(p.speed)) : '')));
 
+		// speeds any port supports; without ethtool they cannot be read, so the usual ones
+		const speeds = [ ...new Set(ports.flatMap(p => (p.speeds || '').split(' ').filter(v => v > 0).map(Number))) ]
+			.sort((a, b) => a - b);
+
+		o = s.taboption('nic', form.ListValue, 'link_speed', _('Link speed'),
+			_('Advertises only this speed, at full duplex, so the link comes up at it or not at all. Useful to hold a 2.5G port at 1 Gb/s, for example. Set in the port\'s network device, so it holds after a reboot or re-plug. Changing it re-negotiates the link.'));
+		o.value('keep', _('Do not change'));
+		(speeds.length ? speeds : [ 10, 100, 1000, 2500, 5000, 10000 ]).forEach(v => o.value(String(v), mbps(v)));
+		o.default = 'keep';
+
+		if (st.ethtool) {
 			keep('nic', 'eee', _('Energy Efficient Ethernet'),
 				_('EEE saves a little power but can add latency or link drops on some 2.5G ports. Changing it re-negotiates the link.'));
 			keep('nic', 'pause', _('Flow control (pause frames)'),
@@ -164,9 +189,9 @@ return view.extend({
 				_('Merges received packets before they are processed. Usually best left on for throughput.'));
 		}
 		else {
-			o = s.taboption('nic', form.DummyValue, '_ethtool', _('Not available'));
+			o = s.taboption('nic', form.DummyValue, '_ethtool', _('More features'));
 			o.cfgvalue = function() {
-				return _('Install ethtool on the Software tab to change EEE, flow control and GRO per port.');
+				return _('Install ethtool on the Software tab to change EEE, flow control and GRO, and to list only the speeds the ports support.');
 			};
 		}
 
