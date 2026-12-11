@@ -15,7 +15,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Receive steering (RPS/XPS) | Automatic | Software steering on every physical Ethernet port, except ports whose hardware RSS already has an RX queue per CPU. Can be forced on for every port, or off. |
 | Receive CPUs (RPS) | all CPUs | All CPUs, the fast cores only, or a list you tick. On an R6S, "fast cores only" is the `f0` mask. |
 | Transmit CPUs (XPS) | all CPUs | Same choices. The CPUs are spread over the port's TX queues, so it only matters on ports with more than one. |
-| RFS flows per queue | 128 | Receive Flow Steering table size; 0 turns it off. |
+| RFS flows per queue | 128 | Receive Flow Steering table size: off, or 128 to 8192 in powers of two (the kernel rounds up to one anyway). Only helps traffic that ends on the router itself. |
 | OpenWrt packet steering | turned off | The built-in packet steering rewrites the masks on network events. |
 
 **Interrupts**
@@ -31,11 +31,12 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 |---|---|---|
 | CPU governor | `performance` | Any governor the device offers, or leave it alone. |
 
-**Port features** (need the `ethtool` package; all default to "do not change")
+**Port features** (all default to "do not change"; EEE, flow control and GRO need the `ethtool` package)
 
 | Setting | Meaning |
 |---|---|
-| Ports | The ports the three settings below apply to; none selected means all. |
+| Ports | The ports the settings below apply to; none selected means all. |
+| Link speed | Advertise only this speed at full duplex, e.g. hold a 2.5G port at 1 Gb/s. Set as `speed`/`duplex` on the port's netifd device section (one is added if the port has none), so it holds across reboots and re-plugs; Restore puts the section back. With `ethtool` the list shows only speeds the ports support. |
 | Energy Efficient Ethernet | On or off. Changing it re-negotiates the link. |
 | Flow control (pause frames) | On or off. Changing it re-negotiates the link. |
 | Receive offload (GRO) | On or off. |
@@ -67,7 +68,7 @@ Fast cores are the CPUs within 10% of the best `cpu_capacity` (or top frequency 
 
 Physical Ethernet ports are the network devices that have a driver and no device type, which leaves out wireless, DSA switch ports, bridges and VLANs.
 
-The first Apply saves what it finds. Restore puts back only what Apply changed: governor, packet steering, irqbalance, pinned interrupts, kernel limits and port features, and it resets the queues.
+The first Apply saves what it finds. Restore puts back only what Apply changed: governor, packet steering, irqbalance, pinned interrupts, kernel limits, port features and link speed, and it resets the queues.
 
 ## Pages
 

@@ -93,6 +93,9 @@ status() {
 		json_add_boolean rss "$(yn nt_rss "$dev")"
 		json_add_string link "$(r "$d/operstate")"
 		json_add_string speed "$(r "$d/speed")"
+		# speeds in Mb/s the port supports, from its link modes (needs ethtool)
+		json_add_string speeds "$(ethtool "$dev" 2>/dev/null |
+			sed -n '/Supported link modes:/,/:/{s/^.*modes://; p}' | grep -o '[0-9]*base' | sed 's/base//' | sort -nu | xargs)"
 		json_add_int rxq $#
 		json_add_string rps "$(ormask "$d"/queues/rx-*/rps_cpus)"
 		set -- "$d"/queues/tx-*
