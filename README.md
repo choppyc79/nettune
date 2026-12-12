@@ -72,7 +72,7 @@ The first Apply saves what it finds. Restore puts back only what Apply changed: 
 
 ## Pages
 
-**Status** shows at a glance whether the tuning is applied and starts at boot, the governor, OpenWrt packet steering, irqbalance and firewall flow offloading, with the controls below.
+**Overview** shows at a glance whether the tuning is applied and starts at boot, the governor, OpenWrt packet steering, irqbalance and firewall flow offloading, with the controls below.
 
 | Control | Runs |
 |---|---|
@@ -101,13 +101,13 @@ Install refreshes the package lists first, so the router needs internet access. 
 
 Below that, the output of `/usr/sbin/nettune-status` (also works over SSH) in System, CPU, Ports and Settings tabs.
 
-**Updates** has the installed version, **Check now**, the automatic check setting and the source link.
+**Advanced** has the installed version, **Check now**, the automatic check setting and the source link.
 
 Syslog (`logread -e nettune`) gets one line per port and one summary line on `start`, one `re-applied` line on Save & Apply, a hotplug re-apply or a boot that finds it already applied, one line on `stop`, and one line when nettune is installed, updated or removed.
 
 ## Updating
 
-When a nettune page opens, the browser asks the router for the version on `main`, once per login session; nothing runs on the router in the background. If `main` is newer, a banner at the top of every nettune tab offers the update, and **Update...** asks for confirmation before anything is installed. The Updates tab shows the version with **Check now** and the **Check automatically** setting (`option update_check`, on by default) to turn the automatic check off.
+When a nettune page opens, the browser asks the router for the version on `main`, once per login session; nothing runs on the router in the background. If `main` is newer, a banner at the top of every nettune tab offers the update, and **Update...** asks for confirmation before anything is installed. The Advanced tab shows the version with **Check now** and the **Check automatically** setting (`option update_check`, on by default) to turn the automatic check off.
 
 Update downloads `install.sh` from `main`, syntax-checks it and runs it, then reloads the page. It replaces the scripts and LuCI files. Your settings and the tuning in effect are not touched: press Re-apply afterwards to run the new script.
 
@@ -125,7 +125,7 @@ The script copies the files into place, adds them to `/etc/sysupgrade.conf` so t
 
 On a first install, or an update from before 2.3.0, it also installs `irqbalance`, `ethtool` and `luci-app-irqbalance` if they are missing, refreshing the package lists first, so the router needs internet access. If that fails nettune is still installed: the failure is printed and logged, and the Software tab can install them later. Later updates leave them alone, so one removed on the Software tab stays removed. Remove leaves all three installed.
 
-It does not start or enable `nettune`: use Apply and the boot button on the Status tab.
+It does not start or enable `nettune`: use Apply and the boot button on the Overview tab.
 
 **Coming from r6s-tune:** the same command takes over. It keeps the saved pre-tune state and the boot setting, re-applies if the tuning was live, and removes the `r6s-tune` files.
 
@@ -160,8 +160,8 @@ luci-app-nettune/
   htdocs/luci-static/resources/view/nettune/
     tuning.js                               Tuning tab
     software.js                             Software tab
-    status.js                               Status tab (state, controls, diagnostics)
-    updates.js                              Updates tab
+    overview.js                             Overview tab (state, controls, diagnostics)
+    advanced.js                             Advanced tab (updates)
   htdocs/luci-static/resources/nettune/update.js   update check, notice and install, shared by the tabs
   root/etc/config/nettune                   settings
   root/etc/init.d/nettune                   init script (procd, reloads on config change)
