@@ -3,15 +3,16 @@
 'require dom';
 'require fs';
 'require ui';
+'require nettune.update as update';
 
 const CALL = '/usr/libexec/nettune-call';
 const ro = !L.hasViewPermission() || null;
 
 // what each package is used for
 const USE = {
-	'irqbalance': _('Spreads hardware interrupts over the CPUs. Used by the Automatic and irqbalance choices on the Tuning tab, under Interrupts. Removing it also removes luci-app-irqbalance.'),
-	'ethtool': _('Reads and sets port features. Needed for Port features on the Tuning tab.'),
-	'luci-app-irqbalance': _('A LuCI page for irqbalance\'s own settings. Reload the page after installing or removing it to update the menu.')
+	'irqbalance': _('Spreads interrupts over CPUs. Used by Automatic and irqbalance interrupt modes. Removing it also removes luci-app-irqbalance.'),
+	'ethtool': _('Needed for Port features (EEE, flow control, GRO).'),
+	'luci-app-irqbalance': _('LuCI page for irqbalance. Reload after install or remove to update the menu.')
 };
 
 return view.extend({
@@ -55,11 +56,12 @@ return view.extend({
 
 	render(d) {
 		return E([], [
+			update.banner(),
 			E('h2', 'nettune'),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', _('Packages')),
 				E('div', { 'class': 'cbi-section-descr' },
-					_('nettune installs these with itself and turns irqbalance on and off as the Tuning tab needs. You can remove any of them: nettune still works, but the settings that need a removed package do nothing. Install fetches the package with this router\'s package manager (%s), so the router needs internet access; it can take a minute.').format(d.manager || '-')),
+					_('Optional helpers. nettune works without them, but settings that need a missing package do nothing. Install uses %s and needs internet.').format(d.manager || '-')),
 				E('div', { 'id': 'nettune-packages' },
 					d.packages ? this.table(d) : E('em', _('Could not read the package list from %s.').format(CALL)))
 			])

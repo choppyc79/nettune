@@ -12,8 +12,8 @@ const ro = !L.hasViewPermission() || null;
 const STEER = { '': _('Default'), '0': _('Off'), '1': _('On'), '2': _('On, all CPUs') };
 const FLOW = {
 	off: [ _('Off'), '' ],
-	software: [ _('Software'), _('Offloaded connections still use the steering set here.') ],
-	hardware: [ _('Hardware'), _('Offloaded connections bypass the CPU, so steering only affects the rest.') ]
+	software: [ _('Software'), _('offloaded flows still use this steering.') ],
+	hardware: [ _('Hardware'), _('offloaded flows bypass the CPU; steering only affects the rest.') ]
 };
 
 function label(ok, yes, no) {
@@ -25,11 +25,11 @@ function dot(ok) {
 	return E('span', { 'title': ok ? _('Yes') : _('No'), 'style': 'color:' + (ok ? '#2ea043' : '#e5534b') }, '●');
 }
 
+// theme-neutral card: no ifacebox, its fixed light head stays white on dark themes
 function tile(title, body) {
-	return E('div', { 'class': 'ifacebox', 'style': 'margin:0 .7em .7em 0;min-width:11em' }, [
-		// no ifacebox-head: its fixed light background stays white on dark themes
-		E('div', { 'style': 'padding:.3em .8em;border-bottom:1px solid var(--border-color-high, rgba(128,128,128,.4));opacity:.8' }, title),
-		E('div', { 'class': 'ifacebox-body', 'style': 'padding:.6em' }, body)
+	return E('div', { 'style': 'padding:.6em .8em;border:1px solid rgba(128,128,128,.35);border-radius:4px' }, [
+		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-bottom:.3em' }, title),
+		E('div', { 'style': 'font-weight:bold' }, body)
 	]);
 }
 
@@ -120,7 +120,7 @@ return view.extend({
 		const n = st.cpus.length;
 
 		return table(
-			[ _('Port'), _('Driver'), _('Link'), _('Queues (RX/TX)'), _('Receive steering'), _('RPS CPUs'), _('XPS CPUs'), _('Interrupt CPUs') ],
+			[ _('Port'), _('Driver'), _('Link'), _('Queues RX/TX'), _('Steering'), _('RPS'), _('XPS'), _('IRQ') ],
 			st.ports.map(function(p) {
 				const rps = maskCpus(p.rps);
 
@@ -129,10 +129,9 @@ return view.extend({
 					p.driver,
 					p.link == 'up' ? _('%s Mb/s').format(p.speed) : _('Down'),
 					'%d / %d'.format(p.rxq, p.txq),
-					rps.length ? (p.rss ? _('Hardware (RSS) + software (RPS)') : _('Software (RPS)'))
-						: (p.rss ? _('Hardware (RSS)') : _('Off')),
+					rps.length ? (p.rss ? _('RSS + RPS') : _('RPS')) : (p.rss ? _('RSS') : _('Off')),
 					cpuText(rps, n),
-					p.txq > 1 ? cpuText(maskCpus(p.xps), n) : _('n/a (one queue)'),
+					p.txq > 1 ? cpuText(maskCpus(p.xps), n) : _('n/a'),
 					cpuText(irqCpus(p), n)
 				];
 			}));
@@ -147,10 +146,10 @@ return view.extend({
 		});
 
 		return table(
-			[ _('CPU'), _('Type'), _('Top speed'), _('Governor'), _('Receive steering'), _('NIC interrupts') ],
+			[ _('CPU'), _('Type'), _('Max'), _('Governor'), _('RPS'), _('IRQ') ],
 			st.cpus.map(c => [
 				'CPU ' + c.id,
-				mixed ? (c.fast ? _('Fast core') : _('Efficiency core')) : '-',
+				mixed ? (c.fast ? _('Fast') : _('Efficiency')) : '-',
 				c.mhz ? _('%s GHz').format((c.mhz / 1000).toFixed(2)) : '-',
 				c.governor || '-',
 				dot(rps[c.id]),
@@ -166,21 +165,21 @@ return view.extend({
 		const flow = FLOW[st.flow] || FLOW.off;
 
 		return [
-			E('div', { 'style': 'display:flex;flex-wrap:wrap' }, [
+			E('div', { 'style': 'display:grid;grid-template-columns:repeat(auto-fill,minmax(10em,1fr));gap:.6em' }, [
 				tile(_('Tuning'), label(st.applied, _('Applied'), _('Not applied'))),
 				tile(_('Start at boot'), label(st.boot, _('Enabled'), _('Disabled'))),
 				tile(_('CPU governor'), st.governor || _('Not available')),
-				tile(_('OpenWrt packet steering'), STEER[st.packet_steering] || _('On')),
+				tile(_('Packet steering'), STEER[st.packet_steering] || _('On')),
 				tile(_('irqbalance'), st.irqbalance),
 				tile(_('Flow offloading'), flow[0])
 			]),
-			flow[1] ? E('div', { 'class': 'cbi-section-descr' }, _('Flow offloading: %s').format(flow[1])) : '',
-			E('div', { 'style': 'margin:.5em 0 1.5em' }, [
-				this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'), ' ',
-				this.button(_('Restore'), 'reset', 'stop'), ' ',
+			flow[1] ? E('div', { 'class': 'cbi-section-descr', 'style': 'margin-top:.5em' }, _('Flow offloading: %s').format(flow[1])) : '',
+			E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.4em;margin:1em 0 1.5em' }, [
+				this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'),
+				this.button(_('Restore'), 'reset', 'stop'),
 				st.boot
 					? this.button(_('Disable at boot'), 'negative', 'disable')
-					: this.button(_('Enable at boot'), 'positive', 'enable'), ' ',
+					: this.button(_('Enable at boot'), 'positive', 'enable'),
 				this.button(_('Refresh'), 'action')
 			]),
 			E('div', { 'class': 'cbi-section' }, [
@@ -195,18 +194,11 @@ return view.extend({
 	},
 
 	render(st) {
-		const note = E('div');
-
-		// GitHub is asked after the page is up, so a slow or missing connection never holds it
-		update.auto().then(u => dom.content(note, update.notice(u)));
-
 		return E([], [
-			note,
+			update.banner(),
 			E('h2', 'nettune'),
 			E('div', { 'class': 'cbi-map-descr' },
-				_('nettune tunes how this router handles network traffic: which CPU cores process packets and take the network ports\' interrupts, how fast the cores run, and a few port and connection settings.')),
-			E('div', { 'class': 'cbi-map-descr' },
-				_('Apply uses what is chosen on the Tuning tab. Restore puts back what Apply changed; disable start at boot as well if it should stay that way after a reboot.')),
+				_('Spreads packet and interrupt load over the CPU cores. Apply uses the Tuning tab. Restore undoes it; disable at boot too to keep it off.')),
 			E('div', { 'id': 'nettune' }, this.body(st))
 		]);
 	},

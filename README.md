@@ -105,7 +105,7 @@ Syslog (`logread -e nettune`) gets one line per port and one summary line on `st
 
 ## Updating
 
-When a nettune page opens, the browser asks the router for the version on `main`, once per login session; nothing runs on the router in the background. If `main` is newer, a notice at the top of the Overview tab offers the update, and **Update...** asks for confirmation before anything is installed. The Advanced tab shows the same, with **Check now** and the **Check for updates automatically** setting (`option update_check`, on by default) to turn the automatic check off.
+When a nettune page opens, the browser asks the router for the version on `main`, once per login session; nothing runs on the router in the background. If `main` is newer, a banner at the top of every nettune tab offers the update, and **Update...** asks for confirmation before anything is installed. The Advanced tab shows the version with **Check now** and the **Check automatically** setting (`option update_check`, on by default) to turn the automatic check off.
 
 Update downloads `install.sh` from `main`, syntax-checks it and runs it, then reloads the page. It replaces the scripts and LuCI files. Your settings and the tuning in effect are not touched: press Re-apply afterwards to run the new script.
 

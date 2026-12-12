@@ -1,5 +1,6 @@
 'use strict';
 'require baseclass';
+'require dom';
 'require fs';
 'require uci';
 'require ui';
@@ -37,10 +38,13 @@ return baseclass.extend({
 		}, this)).catch(() => null);
 	},
 
-	// notice for the top of a page while an update is available
+	// banner for the top of a page while an update is available
 	notice(u) {
-		return (u && u.available) ? E('div', { 'class': 'alert-message notice' }, [
-			_('nettune %s is available, you have %s.').format(u.latest, u.installed), ' ',
+		return (u && u.available) ? E('div', {
+			'class': 'alert-message notice',
+			'style': 'display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap'
+		}, [
+			E('span', [ E('strong', _('Update available')), ' ', _('nettune %s → %s').format(u.installed, u.latest) ]),
 			E('button', {
 				'class': 'btn cbi-button cbi-button-apply',
 				'click': ui.createHandlerFn(this, 'ask', u),
@@ -49,9 +53,18 @@ return baseclass.extend({
 		]) : E([]);
 	},
 
+	// placeholder filled after the page is up, so a slow or missing GitHub never holds it
+	banner() {
+		const n = E('div');
+
+		this.auto().then(u => dom.content(n, this.notice(u)));
+
+		return n;
+	},
+
 	ask(u) {
 		ui.showModal(_('Update nettune'), [
-			E('p', _('Update nettune from %s to %s? The scripts and these pages are replaced. Your settings and the tuning in effect are kept: press Re-apply on the Overview tab afterwards to run the new script.').format(u.installed, u.latest)),
+			E('p', _('Update nettune %s → %s? Settings and current tuning are kept. Press Re-apply on Overview afterwards to run the new script.').format(u.installed, u.latest)),
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel')), ' ',
 				E('button', { 'class': 'btn cbi-button cbi-button-apply', 'click': ui.createHandlerFn(this, 'run') }, _('Update'))
