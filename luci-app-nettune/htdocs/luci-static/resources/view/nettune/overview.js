@@ -1,6 +1,5 @@
 'use strict';
 'require view';
-'require dom';
 'require fs';
 'require ui';
 'require nettune.update as update';
@@ -12,202 +11,198 @@ const ro = !L.hasViewPermission() || null;
 const STEER = { '': _('Default'), '0': _('Off'), '1': _('On'), '2': _('On, all CPUs') };
 const FLOW = {
 	off: [ _('Off'), '' ],
-	software: [ _('Software'), _('Offloaded connections still use the steering set here.') ],
-	hardware: [ _('Hardware'), _('Offloaded connections bypass the CPU, so steering only affects the rest.') ]
+	software: [ _('Software'), _('offloaded flows still use this steering.') ],
+	hardware: [ _('Hardware'), _('offloaded flows bypass the CPU; steering only affects the rest.') ]
 };
+// nettune-status text -> { Title: [ lines ] } by its "== Title ==" headers
+function sections(text) {
+	const out = {};
+	let cur;
 
-function label(ok, yes, no) {
-	return E('span', { 'class': 'label ' + (ok ? 'success' : 'warning') }, ok ? yes : no);
-}
+	text.split('\n').forEach(function(l) {
+		const m = l.match(/^== (.+) ==$/);
 
-// green dot for yes, red for no; the title keeps it readable without colour
-function dot(ok) {
-	return E('span', { 'title': ok ? _('Yes') : _('No'), 'style': 'color:' + (ok ? '#2ea043' : '#e5534b') }, '●');
-}
-
-function tile(title, body) {
-	return E('div', { 'class': 'ifacebox', 'style': 'margin:0 .7em .7em 0;min-width:11em' }, [
-		// no ifacebox-head: its fixed light background stays white on dark themes
-		E('div', { 'style': 'padding:.3em .8em;border-bottom:1px solid var(--border-color-high, rgba(128,128,128,.4));opacity:.8' }, title),
-		E('div', { 'class': 'ifacebox-body', 'style': 'padding:.6em' }, body)
-	]);
-}
-
-function table(head, rows) {
-	return E('table', { 'class': 'table' }, [
-		E('tr', { 'class': 'tr table-titles' }, head.map(t => E('th', { 'class': 'th' }, t)))
-	].concat(rows.map(r => E('tr', { 'class': 'tr' },
-		r.map((c, i) => E('td', { 'class': 'td', 'data-title': head[i] }, c))))));
-}
-
-// hex mask -> CPU numbers
-function maskCpus(hex) {
-	const n = parseInt(hex || '0', 16) || 0, out = [];
-
-	for (let i = 0; i < 32; i++)
-		if (Math.floor(n / Math.pow(2, i)) % 2)
-			out.push(i);
+		if (m)
+			cur = out[m[1]] = [];
+		else if (cur && l.trim())
+			cur.push(l);
+	});
 
 	return out;
 }
 
-// CPU numbers -> "All", "4-7", "0, 2" or "-"
-function cpuText(list, total) {
-	if (!list.length)
-		return '-';
+// "key  rest" -> [ key, rest ]; "irq 63 ..." keeps "irq 63" as the key
+function split(l) {
+	const m = l.trim().match(/^(irq \S+|\S+)\s+(.*)$/);
 
-	if (list.length == total)
-		return _('All');
-
-	const parts = [];
-
-	for (let i = 0; i < list.length; i++) {
-		let j = i;
-
-		while (j + 1 < list.length && list[j + 1] == list[j] + 1)
-			j++;
-
-		parts.push(j > i ? list[i] + '-' + list[j] : String(list[i]));
-		i = j;
-	}
-
-	return parts.join(', ');
+	return m ? [ m[1], m[2] ] : [ l.trim(), '' ];
 }
 
-// "4 5" or "0-3,6" -> CPU numbers
-function irqCpus(p) {
-	const out = {};
+// "k=v" -> v; "-" for missing
+function val(v, k) {
+	const m = (v || '').match(new RegExp('(?:^|\\s)' + k + '=(\\S*)'));
 
-	(p.irq || '').split(/[\s,]+/).forEach(function(part) {
-		const m = part.match(/^(\d+)(?:-(\d+))?$/);
+	return m ? m[1] : '-';
+}
 
-		for (let i = m ? +m[1] : 1; m && i <= +(m[2] || m[1]); i++)
-			out[i] = true;
+// theme-neutral card: no ifacebox, its fixed light head stays white on dark themes
+function tile(title, body) {
+	return E('div', { 'style': 'padding:.6em .8em;border:1px solid rgba(128,128,128,.35);border-radius:4px' }, [
+		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-bottom:.3em' }, title),
+		E('div', { 'style': 'font-weight:bold' }, body)
+	]);
+}
+
+function badge(ok, text) {
+	return E('span', { 'class': 'label ' + (ok ? 'success' : 'warning'), 'style': 'margin-right:.3em' }, text);
+}
+
+// "applied=yes boot=no running" -> green/amber badges for yes/no, plain text for the rest
+function states(v) {
+	return v.split(/\s+/).map(function(t) {
+		const i = t.indexOf('='), k = t.slice(0, i), x = t.slice(i + 1);
+
+		if (i > 0 && (x == 'yes' || x == 'no'))
+			return badge(x == 'yes', k);
+
+		return E('span', { 'style': 'margin-right:.8em;white-space:nowrap' },
+			i > 0 ? [ E('span', { 'style': 'opacity:.6' }, k + ' '), x ] : t);
+	});
+}
+
+function table(head, rows) {
+	return E('table', { 'class': 'table', 'style': 'margin-bottom:1em' }, [
+		E('tr', { 'class': 'tr table-titles' }, head.map(t => E('th', { 'class': 'th left' }, t)))
+	].concat(rows.map(r => E('tr', { 'class': 'tr' },
+		r.map((c, i) => E('td', { 'class': 'td left', 'data-title': head[i] }, c))))));
+}
+
+const mono = t => E('code', { 'style': 'background:none;padding:0' }, t);
+
+function pane(id, title, body) {
+	return E('div', { 'data-tab': id, 'data-tab-title': title }, body);
+}
+
+// one LuCI tab per area of nettune-status
+function tabs(text) {
+	const s = sections(text);
+	const cpu = (s.CPU || []).map(function(l) {
+		const m = l.trim().match(/^cpu(\S+)\s+(\S+)\s+(\S+)\s+(\d+) MHz \(max (\S+)\)/);
+
+		return m ? [ 'CPU ' + m[1], m[2] == 'fast' ? _('Fast') : _('Efficiency'), m[3], m[4] + ' MHz', m[5] + ' MHz' ] : [ l.trim(), '', '', '', '' ];
+	});
+	const ports = [];
+
+	(s.Interfaces || []).forEach(function(l) {
+		const m = l.match(/^(\S+): (\S+)[^,]*, (\S+), (-?\d+)Mb\/s, (.*)$/);
+		const p = ports[ports.length - 1];
+
+		if (m)
+			ports.push({ name: m[1], driver: m[2], up: m[3] == 'up', speed: m[4], q: m[5], rows: [] });
+		else if (p) {
+			const r = split(l);
+
+			p.rows.push(r[0].indexOf('irq ') == 0
+				? [ mono(r[0].slice(4)), 'IRQ', mono(val(r[1], 'cpus')), _('effective %s').format(val(r[1], 'eff')) ]
+				: r[0].indexOf('rx-') == 0
+					? [ mono(r[0]), 'RPS', mono(val(r[1], 'rps')), _('%s flows').format(val(r[1], 'flow')) ]
+					: [ mono(r[0]), 'XPS', mono(val(r[1], 'xps')), '' ]);
+		}
 	});
 
-	return Object.keys(out).map(Number).sort((a, b) => a - b);
+	const root = E('div', {}, E('div', {}, [
+		pane('sys', _('System'), [
+			table([ _('Item'), _('Value') ], (s.System || []).map(split)),
+			table([ _('Service'), _('State') ], (s.Services || []).map(l => { const r = split(l); return [ r[0], states(r[1]) ]; }))
+		]),
+		pane('cpu', _('CPU'), table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max') ], cpu)),
+		pane('ports', _('Ports'), ports.map(p => E('div', {}, [
+			E('h4', { 'style': 'display:flex;align-items:center;gap:.4em;flex-wrap:wrap' }, [
+				p.name, ' ',
+				badge(p.up, p.up ? _('up') : _('down')),
+				E('span', { 'style': 'font-weight:normal;font-size:.85em;opacity:.7' },
+					[ p.driver, p.speed > 0 ? p.speed + ' Mb/s' : '', _('%s RX / %s TX queues').format(val(p.q, 'rx'), val(p.q, 'tx')),
+						val(p.q, 'rss') == 'yes' ? 'RSS' : '' ].filter(x => x).join(' · '))
+			]),
+			table([ _('Queue / IRQ'), _('Type'), _('CPUs'), _('Detail') ], p.rows)
+		]))),
+		pane('set', _('Settings'), [
+			table([ _('Option'), _('Value') ], (s.Settings || []).map(l => {
+				const m = l.match(/^([^=]+)='?(.*?)'?$/);
+				return m ? [ mono(m[1]), m[2] ] : [ l, '' ];
+			})),
+			table([ _('Kernel setting'), _('Value') ], (s.Kernel || []).map(l => { const r = split(l); return [ mono(r[0]), r[1] ]; }))
+		])
+	]));
+
+	ui.tabs.initTabGroup(root.firstChild.childNodes);
+
+	return root;
 }
 
 return view.extend({
 	load() {
-		return L.resolveDefault(fs.exec(CALL, [ 'status' ]).then(res => JSON.parse(res.stdout)), null);
-	},
-
-	refresh() {
-		return this.load().then(L.bind(function(st) {
-			dom.content(document.getElementById('nettune'), this.body(st));
-		}, this));
+		return Promise.all([
+			L.resolveDefault(fs.exec(CALL, [ 'status' ]).then(res => JSON.parse(res.stdout)), {}),
+			L.resolveDefault(fs.exec('/usr/sbin/nettune-status'), {})
+		]);
 	},
 
 	handleAction(action) {
 		return fs.exec(INIT, [ action ]).then(function(res) {
 			if (res.code)
 				throw new Error((res.stderr || '').trim() || _('exit code %d').format(res.code));
-		}).catch(function(e) {
+		}).then(() => window.location.reload()).catch(function(e) {
 			ui.addNotification(null, E('p', _('"%s %s" failed: %s').format(INIT, action, e.message)), 'error');
-		}).then(L.bind(this.refresh, this));
+		});
 	},
 
 	button(text, style, action) {
 		return E('button', {
 			'class': 'btn cbi-button cbi-button-' + style,
-			'click': ui.createHandlerFn(this, action ? 'handleAction' : 'refresh', action),
+			'click': action ? ui.createHandlerFn(this, 'handleAction', action) : () => window.location.reload(),
 			'disabled': action ? ro : null
 		}, text);
 	},
 
-	ports(st) {
-		const n = st.cpus.length;
-
-		return table(
-			[ _('Port'), _('Driver'), _('Link'), _('Queues (RX/TX)'), _('Receive steering'), _('RPS CPUs'), _('XPS CPUs'), _('Interrupt CPUs') ],
-			st.ports.map(function(p) {
-				const rps = maskCpus(p.rps);
-
-				return [
-					p.name,
-					p.driver,
-					p.link == 'up' ? _('%s Mb/s').format(p.speed) : _('Down'),
-					'%d / %d'.format(p.rxq, p.txq),
-					rps.length ? (p.rss ? _('Hardware (RSS) + software (RPS)') : _('Software (RPS)'))
-						: (p.rss ? _('Hardware (RSS)') : _('Off')),
-					cpuText(rps, n),
-					p.txq > 1 ? cpuText(maskCpus(p.xps), n) : _('n/a (one queue)'),
-					cpuText(irqCpus(p), n)
-				];
-			}));
-	},
-
-	cpus(st) {
-		const rps = {}, irq = {}, mixed = st.cpus.some(c => !c.fast);
-
-		st.ports.forEach(function(p) {
-			maskCpus(p.rps).forEach(c => rps[c] = true);
-			irqCpus(p).forEach(c => irq[c] = true);
-		});
-
-		return table(
-			[ _('CPU'), _('Type'), _('Top speed'), _('Governor'), _('Receive steering'), _('NIC interrupts') ],
-			st.cpus.map(c => [
-				'CPU ' + c.id,
-				mixed ? (c.fast ? _('Fast core') : _('Efficiency core')) : '-',
-				c.mhz ? _('%s GHz').format((c.mhz / 1000).toFixed(2)) : '-',
-				c.governor || '-',
-				dot(rps[c.id]),
-				dot(irq[c.id])
-			]));
-	},
-
-	body(st) {
-		if (!st)
-			return E('div', { 'class': 'alert-message warning' },
-				_('Could not read the status from %s.').format(CALL));
-
+	// tiles plus the apply/restore/boot buttons
+	state(st) {
 		const flow = FLOW[st.flow] || FLOW.off;
 
-		return [
-			E('div', { 'style': 'display:flex;flex-wrap:wrap' }, [
-				tile(_('Tuning'), label(st.applied, _('Applied'), _('Not applied'))),
-				tile(_('Start at boot'), label(st.boot, _('Enabled'), _('Disabled'))),
+		return E('div', { 'class': 'cbi-section' }, [
+			E('div', { 'style': 'display:grid;grid-template-columns:repeat(auto-fill,minmax(10em,1fr));gap:.6em' }, [
+				tile(_('Tuning'), badge(st.applied, st.applied ? _('Applied') : _('Not applied'))),
+				tile(_('Start at boot'), badge(st.boot, st.boot ? _('Enabled') : _('Disabled'))),
 				tile(_('CPU governor'), st.governor || _('Not available')),
-				tile(_('OpenWrt packet steering'), STEER[st.packet_steering] || _('On')),
-				tile(_('irqbalance'), st.irqbalance),
+				tile(_('Packet steering'), STEER[st.packet_steering] || _('On')),
+				tile(_('irqbalance'), st.irqbalance || '-'),
 				tile(_('Flow offloading'), flow[0])
 			]),
-			flow[1] ? E('div', { 'class': 'cbi-section-descr' }, _('Flow offloading: %s').format(flow[1])) : '',
-			E('div', { 'style': 'margin:.5em 0 1.5em' }, [
-				this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'), ' ',
-				this.button(_('Restore'), 'reset', 'stop'), ' ',
+			flow[1] ? E('div', { 'class': 'cbi-section-descr', 'style': 'margin-top:.5em' }, _('Flow offloading: %s').format(flow[1])) : '',
+			E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.4em;margin-top:1em' }, [
+				this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'),
+				this.button(_('Restore'), 'reset', 'stop'),
 				st.boot
 					? this.button(_('Disable at boot'), 'negative', 'disable')
-					: this.button(_('Enable at boot'), 'positive', 'enable'), ' ',
+					: this.button(_('Enable at boot'), 'positive', 'enable'),
 				this.button(_('Refresh'), 'action')
-			]),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', _('Ports')),
-				st.ports.length ? this.ports(st) : E('em', _('No physical Ethernet ports found.'))
-			]),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', _('CPUs')),
-				this.cpus(st)
 			])
-		];
+		]);
 	},
 
-	render(st) {
-		const note = E('div');
-
-		// GitHub is asked after the page is up, so a slow or missing connection never holds it
-		update.auto().then(u => dom.content(note, update.notice(u)));
+	render(data) {
+		const status = (data[1].stdout || '').trim();
 
 		return E([], [
-			note,
+			update.banner(),
 			E('h2', 'nettune'),
 			E('div', { 'class': 'cbi-map-descr' },
-				_('nettune tunes how this router handles network traffic: which CPU cores process packets and take the network ports\' interrupts, how fast the cores run, and a few port and connection settings.')),
-			E('div', { 'class': 'cbi-map-descr' },
-				_('Apply uses what is chosen on the Tuning tab. Restore puts back what Apply changed; disable start at boot as well if it should stay that way after a reboot.')),
-			E('div', { 'id': 'nettune' }, this.body(st))
+				_('Spreads packet and interrupt load over the CPU cores. Apply uses the Tuning tab. Restore undoes it; disable at boot too to keep it off.')),
+			data[0].cpus ? this.state(data[0]) : E('div', { 'class': 'alert-message warning' }, _('Could not read the status from %s.').format(CALL)),
+			E('div', { 'class': 'cbi-section' }, [
+				E('h3', _('Diagnostics')),
+				status ? tabs(status) : E('em', _('Could not run /usr/sbin/nettune-status.'))
+			])
 		]);
 	},
 

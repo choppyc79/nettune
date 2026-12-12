@@ -2,6 +2,7 @@
 'require view';
 'require form';
 'require fs';
+'require nettune.update as update';
 
 // "4-7" style text for a list of CPU objects
 function range(list) {
@@ -75,7 +76,7 @@ return view.extend({
 
 		// an optional kernel limit; the placeholder is the value in effect now
 		const limit = function(tab, name, title, descr) {
-			let o = s.taboption(tab, form.Value, name, title, descr + ' ' + _('Empty leaves it alone.'));
+			let o = s.taboption(tab, form.Value, name, title, descr + ' ' + _('Blank: unchanged.'));
 
 			o.datatype = 'uinteger';
 			o.optional = true;
@@ -85,7 +86,7 @@ return view.extend({
 		};
 
 		m = new form.Map('nettune', 'nettune',
-			_('What Apply sets. Save & Apply re-applies straight away while the tuning is applied; otherwise the settings are used at the next Apply or boot.'));
+			_('Used by Apply. Save & Apply re-applies at once while tuning is active.'));
 
 		s = m.section(form.NamedSection, 'main', 'nettune');
 		s.tab('steer', _('Packet steering'));
@@ -106,20 +107,20 @@ return view.extend({
 		};
 
 		o = s.taboption('steer', form.ListValue, 'steering', _('Receive steering (RPS/XPS)'),
-			_('Spreads packet processing over the chosen CPUs in software. Automatic leaves it off only on ports whose hardware already spreads the load over every CPU (RSS with an RX queue per CPU). An RSS port with fewer queues than CPUs, such as 4 queues on an 8-core router, gets both.'));
+			_('Spreads packet processing over CPUs in software. Automatic skips only ports with an RSS queue per CPU.'));
 		o.value('auto', _('Automatic'));
 		o.value('on', _('On for every port'));
 		o.value('off', _('Off'));
 		o.default = 'auto';
 
 		pick('steer', 'rps', _('Receive CPUs (RPS)'),
-			_('The CPUs that process received packets. On a router with fast and efficiency cores, the fast cores are the usual choice.'));
+			_('CPUs that process received packets. Fast cores are the usual pick.'));
 
 		pick('steer', 'xps', _('Transmit CPUs (XPS)'),
-			_('The CPUs that send on each transmit queue. Only has an effect on ports with more than one TX queue.'));
+			_('CPUs that send per TX queue. Needs more than one TX queue.'));
 
 		o = s.taboption('steer', form.ListValue, 'rfs_flows', _('RFS flows per queue'),
-			_('Keeps a connection on the CPU where its program runs. Only helps traffic that ends on the router itself, such as a VPN, proxy or file sharing; more entries suit more of those connections at once. The kernel rounds the size up to a power of two.'));
+			_('Keeps a flow on the CPU running its program. Only helps traffic ending on the router (VPN, proxy, file sharing).'));
 		o.value('0', _('Off'));
 		[ 128, 256, 512, 1024, 2048, 4096, 8192 ].forEach(v => o.value(String(v),
 			v == 128 ? _('%d (default, light use)').format(v) : v == 8192 ? _('%d (busy server)').format(v) : String(v)));
@@ -133,7 +134,7 @@ return view.extend({
 		};
 
 		o = s.taboption('steer', form.ListValue, 'packet_steering', _('OpenWrt packet steering'),
-			_('OpenWrt\'s own packet steering rewrites these masks on network events, so it should be off while steering is set here.'));
+			_('Rewrites these masks on network events, so keep it off while nettune steers.'));
 		o.value('off', _('Turn off (recommended)'));
 		o.value('keep', _('Do not change'));
 		o.default = 'off';
@@ -141,24 +142,24 @@ return view.extend({
 		/* interrupts */
 
 		o = s.taboption('irq', form.ListValue, 'irq', _('NIC interrupts'),
-			_('Which CPUs take the interrupts of the network ports. Automatic runs irqbalance only when a port spreads its load in hardware.'));
+			_('CPUs that take port interrupts. Automatic uses irqbalance only for ports with hardware RSS.'));
 		o.value('auto', _('Automatic'));
 		o.value('pin', _('Pin to chosen CPUs'));
-		o.value('irqbalance', _('Let irqbalance decide') + (st.irqbalance == 'not installed' ? ' ' + _('(not installed, see the Software tab)') : ''));
+		o.value('irqbalance', _('Let irqbalance decide') + (st.irqbalance == 'not installed' ? ' ' + _('(not installed)') : ''));
 		o.value('off', _('irqbalance off, no pinning'));
 		o.value('keep', _('Do not change'));
 		o.default = 'auto';
 
 		o = pick('irq', 'irq_pin', _('Interrupt CPUs'),
-			_('Each port interrupt goes to the next CPU in this list, so the ports are spread over them.'), [ 'irq', 'pin' ]);
+			_('Port interrupts are spread round-robin over these CPUs.'), [ 'irq', 'pin' ]);
 		o.default = 'fast';
 
 		/* CPU */
 
 		o = s.taboption('cpu', form.ListValue, 'governor', _('CPU governor'),
 			st.governors
-				? _('Performance keeps the cores at full speed, which gives the steadiest packet handling. Currently %s.').format(st.governor)
-				: _('This device has no CPU frequency scaling, so there is nothing to set.'));
+				? _('Performance gives the steadiest packet handling. Now: %s.').format(st.governor)
+				: _('No CPU frequency scaling on this device.'));
 		(st.governors || '').split(/\s+/).filter(g => g).forEach(g => o.value(g));
 		o.value('keep', _('Do not change'));
 		o.default = 'performance';
@@ -166,7 +167,7 @@ return view.extend({
 		/* port features */
 
 		o = s.taboption('nic', form.MultiValue, 'nic_ports', _('Ports'),
-			_('The ports these settings apply to. None selected means all of them.'));
+			_('Ports these settings apply to. None selected: all.'));
 		ports.forEach(p => o.value(p.name, '%s (%s%s)'.format(p.name, p.driver,
 			p.speed > 0 ? ', ' + _('now %s').format(mbps(p.speed)) : '')));
 
@@ -175,51 +176,51 @@ return view.extend({
 			.sort((a, b) => a - b);
 
 		o = s.taboption('nic', form.ListValue, 'link_speed', _('Link speed'),
-			_('Advertises only this speed, at full duplex, so the link comes up at it or not at all. Useful to hold a 2.5G port at 1 Gb/s, for example. Set in the port\'s network device, so it holds after a reboot or re-plug. Changing it re-negotiates the link.'));
+			_('Advertises only this speed, full duplex, e.g. to hold a 2.5G port at 1 Gb/s. Persists; re-negotiates the link.'));
 		o.value('keep', _('Do not change'));
 		(speeds.length ? speeds : [ 10, 100, 1000, 2500, 5000, 10000 ]).forEach(v => o.value(String(v), mbps(v)));
 		o.default = 'keep';
 
 		if (st.ethtool) {
 			keep('nic', 'eee', _('Energy Efficient Ethernet'),
-				_('EEE saves a little power but can add latency or link drops on some 2.5G ports. Changing it re-negotiates the link.'));
+				_('Can add latency or link drops on some 2.5G ports. Re-negotiates the link.'));
 			keep('nic', 'pause', _('Flow control (pause frames)'),
-				_('Pause frames let the other end hold traffic back, which can work against QoS. Changing it re-negotiates the link.'));
+				_('Lets the far end pause traffic, which can work against QoS. Re-negotiates the link.'));
 			keep('nic', 'gro', _('Receive offload (GRO)'),
-				_('Merges received packets before they are processed. Usually best left on for throughput.'));
+				_('Merges received packets. Best left on.'));
 		}
 		else {
 			o = s.taboption('nic', form.DummyValue, '_ethtool', _('More features'));
 			o.cfgvalue = function() {
-				return _('Install ethtool on the Software tab to change EEE, flow control and GRO, and to list only the speeds the ports support.');
+				return _('Install ethtool (Software tab) for EEE, flow control, GRO and real port speeds.');
 			};
 		}
 
 		/* connections */
 
 		limit('ct', 'ct_udp', _('UDP timeout'),
-			_('Seconds a UDP flow that has only been seen in one direction is remembered (net.netfilter.nf_conntrack_udp_timeout).'));
+			_('Seconds a one-way UDP flow is kept.'));
 
 		limit('ct', 'ct_udp_stream', _('UDP stream timeout'),
-			_('Seconds an idle UDP flow with traffic both ways, such as a game, call or VPN, is remembered (net.netfilter.nf_conntrack_udp_timeout_stream).'));
+			_('Seconds an idle two-way UDP flow (game, call, VPN) is kept.'));
 
 		limit('ct', 'ct_tcp', _('TCP established timeout'),
-			_('Seconds an idle established TCP connection is remembered (net.netfilter.nf_conntrack_tcp_timeout_established).'));
+			_('Seconds an idle established TCP connection is kept.'));
 
 		limit('ct', 'ct_max', _('Connection table size'),
-			_('Most connections tracked at once; new ones are dropped when it is full (net.netfilter.nf_conntrack_max).'));
+			_('Max tracked connections; new ones drop when full.'));
 
 		/* expert */
 
 		limit('expert', 'backlog', _('Backlog queue length'),
-			_('Packets a CPU may queue before dropping (net.core.netdev_max_backlog).'));
+			_('Packets a CPU may queue before dropping.'));
 
 		limit('expert', 'budget', _('Packets per poll round'),
-			_('Packets handled in one network poll round (net.core.netdev_budget).'));
+			_('Packets per network poll round.'));
 
 		limit('expert', 'budget_usecs', _('Poll round time limit'),
-			_('Microseconds one network poll round may run (net.core.netdev_budget_usecs).'));
+			_('Microseconds per network poll round.'));
 
-		return m.render();
+		return m.render().then(node => E([], [ update.banner(), node ]));
 	}
 });
