@@ -1,9 +1,7 @@
 'use strict';
 'require view';
-'require dom';
 'require fs';
 'require ui';
-'require form';
 'require nettune.update as update';
 
 const INIT = '/etc/init.d/nettune';
@@ -16,7 +14,6 @@ const FLOW = {
 	software: [ _('Software'), _('offloaded flows still use this steering.') ],
 	hardware: [ _('Hardware'), _('offloaded flows bypass the CPU; steering only affects the rest.') ]
 };
-const REPO = 'https://github.com/choppyc79/nettune';
 // nettune-status text -> { Title: [ lines ] } by its "== Title ==" headers
 function sections(text) {
 	const out = {};
@@ -193,68 +190,23 @@ return view.extend({
 		]);
 	},
 
-	// installed version, state badge once checked (u: reply of "check"), Check now
-	version(installed, u) {
-		return E('div', { 'style': 'display:flex;align-items:center;gap:.6em;flex-wrap:wrap' }, [
-			E('strong', installed || _('unknown')),
-			u ? E('span', { 'class': 'label ' + (u.available ? 'warning' : 'success') },
-				u.available ? _('%s available').format(u.latest) : _('Up to date')) : '',
-			E('button', {
-				'class': 'btn cbi-button cbi-button-action',
-				'click': ui.createHandlerFn(this, 'handleCheck')
-			}, _('Check now'))
+	render(data) {
+		const status = (data[1].stdout || '').trim();
+
+		return E([], [
+			update.banner(),
+			E('h2', 'nettune'),
+			E('div', { 'class': 'cbi-map-descr' },
+				_('Spreads packet and interrupt load over the CPU cores. Apply uses the Tuning tab. Restore undoes it; disable at boot too to keep it off.')),
+			data[0].cpus ? this.state(data[0]) : E('div', { 'class': 'alert-message warning' }, _('Could not read the status from %s.').format(CALL)),
+			E('div', { 'class': 'cbi-section' }, [
+				E('h3', _('Diagnostics')),
+				status ? tabs(status) : E('em', _('Could not run /usr/sbin/nettune-status.'))
+			])
 		]);
 	},
 
-	handleCheck() {
-		return update.check(true).then(L.bind(function(u) {
-			dom.content(this.ver, this.version(u.installed, u));
-			dom.content(this.note, update.notice(u));
-		}, this)).catch(function(e) {
-			ui.addNotification(null, E('p', _('Update check failed: %s').format(e.message)), 'error');
-		});
-	},
-
-	render(data) {
-		const status = (data[1].stdout || '').trim();
-		const m = new form.Map('nettune');
-		const s = m.section(form.NamedSection, 'main', 'nettune', _('Updates'),
-			_('Checked against GitHub once per login. Nothing installs until you confirm.'));
-		let o;
-
-		this.note = E('div');
-		this.ver = this.version(data[0].version, null);
-
-		update.auto().then(L.bind(function(u) {
-			dom.content(this.note, update.notice(u));
-			if (u)
-				dom.content(this.ver, this.version(u.installed, u));
-		}, this));
-
-		o = s.option(form.DummyValue, '_version', _('Version'));
-		o.renderWidget = L.bind(function() { return this.ver; }, this);
-
-		o = s.option(form.Flag, 'update_check', _('Check automatically'));
-		o.default = '1';
-		o.rmempty = false;
-
-		o = s.option(form.DummyValue, '_source', _('Source'));
-		o.renderWidget = () => E('a', { 'href': REPO, 'target': '_blank', 'rel': 'noreferrer' }, REPO);
-
-		return m.render().then(L.bind(function(node) {
-			return E([], [
-				this.note,
-				E('h2', 'nettune'),
-				E('div', { 'class': 'cbi-map-descr' },
-					_('Spreads packet and interrupt load over the CPU cores. Apply uses the Tuning tab. Restore undoes it; disable at boot too to keep it off.')),
-				data[0].cpus ? this.state(data[0]) : E('div', { 'class': 'alert-message warning' }, _('Could not read the status from %s.').format(CALL)),
-				node,
-				E('div', { 'class': 'cbi-section' }, [
-					E('h3', _('Diagnostics')),
-					E('div', { 'class': 'cbi-section-descr' }, _('Live state from nettune-status.')),
-					status ? tabs(status) : E('em', _('Could not run /usr/sbin/nettune-status.'))
-				])
-			]);
-		}, this));
-	}
+	handleSave: null,
+	handleSaveApply: null,
+	handleReset: null
 });

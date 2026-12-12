@@ -64,7 +64,7 @@ return baseclass.extend({
 
 	ask(u) {
 		ui.showModal(_('Update nettune'), [
-			E('p', _('Update nettune %s → %s? Settings and current tuning are kept. Press Re-apply on Advanced afterwards to run the new script.').format(u.installed, u.latest)),
+			E('p', _('Update nettune %s → %s? Settings and current tuning are kept. Press Re-apply on Status afterwards to run the new script.').format(u.installed, u.latest)),
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel')), ' ',
 				E('button', { 'class': 'btn cbi-button cbi-button-apply', 'click': ui.createHandlerFn(this, 'run') }, _('Update'))
@@ -88,7 +88,7 @@ return baseclass.extend({
 			// refresh the browser's cached copies of the pages before reloading
 			const v = L.env.resource_version ? '?v=' + L.env.resource_version : '';
 
-			return Promise.all([ 'view/nettune/tuning', 'view/nettune/software', 'view/nettune/advanced', 'nettune/update' ].map(n =>
+			return Promise.all([ 'view/nettune/status', 'view/nettune/tuning', 'view/nettune/software', 'view/nettune/updates', 'nettune/update' ].map(n =>
 				fetch('%s/%s.js%s'.format(L.env.base_url, n, v), { cache: 'reload' }).catch(() => null)
 			)).then(() => window.setTimeout(() => window.location.reload(), 1500));
 		}).catch(function(e) {
