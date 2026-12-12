@@ -72,7 +72,7 @@ The first Apply saves what it finds. Restore puts back only what Apply changed: 
 
 ## Pages
 
-**Overview** shows at a glance whether the tuning is applied and starts at boot, the governor, OpenWrt packet steering, irqbalance and firewall flow offloading. Below that, a ports table (driver, link, queues, steering mode, RPS, XPS and interrupt CPUs) and a CPU table (type, top speed, governor, and which CPUs do receive steering and NIC interrupts).
+**Advanced** (the first tab) shows at a glance whether the tuning is applied and starts at boot, the governor, OpenWrt packet steering, irqbalance and firewall flow offloading, with the controls below.
 
 | Control | Runs |
 |---|---|
@@ -99,7 +99,7 @@ While the tuning is applied it is also re-applied whenever a network device appe
 
 Install refreshes the package lists first, so the router needs internet access. Removing `irqbalance` removes `luci-app-irqbalance` too, since that needs it. If the tuning is applied it is re-applied after either, so it matches what is installed.
 
-**Advanced** has the update settings and the output of `/usr/sbin/nettune-status`, which also works over SSH.
+**Advanced** also has the update settings and the output of `/usr/sbin/nettune-status` (also works over SSH), split into System, CPU, Ports and Settings tabs.
 
 Syslog (`logread -e nettune`) gets one line per port and one summary line on `start`, one `re-applied` line on Save & Apply, a hotplug re-apply or a boot that finds it already applied, one line on `stop`, and one line when nettune is installed, updated or removed.
 
@@ -123,7 +123,7 @@ The script copies the files into place, adds them to `/etc/sysupgrade.conf` so t
 
 On a first install, or an update from before 2.3.0, it also installs `irqbalance`, `ethtool` and `luci-app-irqbalance` if they are missing, refreshing the package lists first, so the router needs internet access. If that fails nettune is still installed: the failure is printed and logged, and the Software tab can install them later. Later updates leave them alone, so one removed on the Software tab stays removed. Remove leaves all three installed.
 
-It does not start or enable `nettune`: use Apply and the boot button on the Overview tab.
+It does not start or enable `nettune`: use Apply and the boot button on the Advanced tab.
 
 **Coming from r6s-tune:** the same command takes over. It keeps the saved pre-tune state and the boot setting, re-applies if the tuning was live, and removes the `r6s-tune` files.
 
@@ -156,10 +156,9 @@ install.sh                                  installer for a running router, also
 luci-app-nettune/
   Makefile                                  luci.mk package, version read from the version file
   htdocs/luci-static/resources/view/nettune/
-    overview.js                             Overview tab
     tuning.js                               Tuning tab
     software.js                             Software tab
-    advanced.js                             Advanced tab
+    advanced.js                             Advanced tab (status, controls, updates, diagnostics)
   htdocs/luci-static/resources/nettune/update.js   update check, notice and install, shared by the tabs
   root/etc/config/nettune                   settings
   root/etc/init.d/nettune                   init script (procd, reloads on config change)

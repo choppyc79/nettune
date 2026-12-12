@@ -6,7 +6,16 @@
 'require form';
 'require nettune.update as update';
 
+const INIT = '/etc/init.d/nettune';
 const CALL = '/usr/libexec/nettune-call';
+const ro = !L.hasViewPermission() || null;
+
+const STEER = { '': _('Default'), '0': _('Off'), '1': _('On'), '2': _('On, all CPUs') };
+const FLOW = {
+	off: [ _('Off'), '' ],
+	software: [ _('Software'), _('offloaded flows still use this steering.') ],
+	hardware: [ _('Hardware'), _('offloaded flows bypass the CPU; steering only affects the rest.') ]
+};
 const REPO = 'https://github.com/choppyc79/nettune';
 // nettune-status text -> { Title: [ lines ] } by its "== Title ==" headers
 function sections(text) {
@@ -37,6 +46,14 @@ function val(v, k) {
 	const m = (v || '').match(new RegExp('(?:^|\\s)' + k + '=(\\S*)'));
 
 	return m ? m[1] : '-';
+}
+
+// theme-neutral card: no ifacebox, its fixed light head stays white on dark themes
+function tile(title, body) {
+	return E('div', { 'style': 'padding:.6em .8em;border:1px solid rgba(128,128,128,.35);border-radius:4px' }, [
+		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-bottom:.3em' }, title),
+		E('div', { 'style': 'font-weight:bold' }, body)
+	]);
 }
 
 function badge(ok, text) {
@@ -134,6 +151,48 @@ return view.extend({
 		]);
 	},
 
+	handleAction(action) {
+		return fs.exec(INIT, [ action ]).then(function(res) {
+			if (res.code)
+				throw new Error((res.stderr || '').trim() || _('exit code %d').format(res.code));
+		}).then(() => window.location.reload()).catch(function(e) {
+			ui.addNotification(null, E('p', _('"%s %s" failed: %s').format(INIT, action, e.message)), 'error');
+		});
+	},
+
+	button(text, style, action) {
+		return E('button', {
+			'class': 'btn cbi-button cbi-button-' + style,
+			'click': action ? ui.createHandlerFn(this, 'handleAction', action) : () => window.location.reload(),
+			'disabled': action ? ro : null
+		}, text);
+	},
+
+	// tiles plus the apply/restore/boot buttons
+	state(st) {
+		const flow = FLOW[st.flow] || FLOW.off;
+
+		return E('div', { 'class': 'cbi-section' }, [
+			E('div', { 'style': 'display:grid;grid-template-columns:repeat(auto-fill,minmax(10em,1fr));gap:.6em' }, [
+				tile(_('Tuning'), badge(st.applied, st.applied ? _('Applied') : _('Not applied'))),
+				tile(_('Start at boot'), badge(st.boot, st.boot ? _('Enabled') : _('Disabled'))),
+				tile(_('CPU governor'), st.governor || _('Not available')),
+				tile(_('Packet steering'), STEER[st.packet_steering] || _('On')),
+				tile(_('irqbalance'), st.irqbalance || '-'),
+				tile(_('Flow offloading'), flow[0])
+			]),
+			flow[1] ? E('div', { 'class': 'cbi-section-descr', 'style': 'margin-top:.5em' }, _('Flow offloading: %s').format(flow[1])) : '',
+			E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.4em;margin-top:1em' }, [
+				this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'),
+				this.button(_('Restore'), 'reset', 'stop'),
+				st.boot
+					? this.button(_('Disable at boot'), 'negative', 'disable')
+					: this.button(_('Enable at boot'), 'positive', 'enable'),
+				this.button(_('Refresh'), 'action')
+			])
+		]);
+	},
+
 	// installed version, state badge once checked (u: reply of "check"), Check now
 	version(installed, u) {
 		return E('div', { 'style': 'display:flex;align-items:center;gap:.6em;flex-wrap:wrap' }, [
@@ -158,7 +217,7 @@ return view.extend({
 
 	render(data) {
 		const status = (data[1].stdout || '').trim();
-		const m = new form.Map('nettune', 'nettune');
+		const m = new form.Map('nettune');
 		const s = m.section(form.NamedSection, 'main', 'nettune', _('Updates'),
 			_('Checked against GitHub once per login. Nothing installs until you confirm.'));
 		let o;
@@ -185,6 +244,10 @@ return view.extend({
 		return m.render().then(L.bind(function(node) {
 			return E([], [
 				this.note,
+				E('h2', 'nettune'),
+				E('div', { 'class': 'cbi-map-descr' },
+					_('Spreads packet and interrupt load over the CPU cores. Apply uses the Tuning tab. Restore undoes it; disable at boot too to keep it off.')),
+				data[0].cpus ? this.state(data[0]) : E('div', { 'class': 'alert-message warning' }, _('Could not read the status from %s.').format(CALL)),
 				node,
 				E('div', { 'class': 'cbi-section' }, [
 					E('h3', _('Diagnostics')),

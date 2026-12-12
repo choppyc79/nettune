@@ -15,7 +15,6 @@ root/etc/hotplug.d/iface/99-nettune
 root/usr/sbin/nettune-status
 root/usr/libexec/nettune-call
 root/lib/upgrade/keep.d/nettune
-htdocs/luci-static/resources/view/nettune/overview.js
 htdocs/luci-static/resources/view/nettune/tuning.js
 htdocs/luci-static/resources/view/nettune/software.js
 htdocs/luci-static/resources/view/nettune/advanced.js
@@ -30,6 +29,7 @@ OLDINIT=/etc/init.d/r6s-tune
 OLD="$OLDINIT /usr/sbin/r6s-status /usr/libexec/r6s-tune-call /usr/share/r6s-tune/version
 /www/luci-static/resources/view/r6s-tune.js
 /www/luci-static/resources/view/r6s-tune/overview.js
+/www/luci-static/resources/view/nettune/overview.js
 /www/luci-static/resources/view/r6s-tune/advanced.js
 /usr/share/luci/menu.d/luci-app-r6s-tune.json
 /usr/share/rpcd/acl.d/luci-app-r6s-tune.json"

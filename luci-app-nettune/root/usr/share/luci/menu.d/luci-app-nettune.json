@@ -4,21 +4,12 @@
 		"order": 75,
 		"action": {
 			"type": "alias",
-			"path": "admin/network/nettune/overview"
+			"path": "admin/network/nettune/advanced"
 		},
 		"depends": {
 			"acl": [ "luci-app-nettune" ],
 			"fs": { "/etc/init.d/nettune": "executable" },
 			"uci": { "nettune": true }
-		}
-	},
-
-	"admin/network/nettune/overview": {
-		"title": "Overview",
-		"order": 10,
-		"action": {
-			"type": "view",
-			"path": "nettune/overview"
 		}
 	},
 
@@ -42,7 +33,7 @@
 
 	"admin/network/nettune/advanced": {
 		"title": "Advanced",
-		"order": 30,
+		"order": 10,
 		"action": {
 			"type": "view",
 			"path": "nettune/advanced"
