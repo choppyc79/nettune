@@ -1,33 +1,36 @@
 #!/bin/sh
 # install.sh [remove] - put nettune and its LuCI app on a running router without building a package
 
-URL=https://raw.githubusercontent.com/choppyc79/nettune/main/luci-app-nettune
+URL=https://raw.githubusercontent.com/choppyc79/nettune/main
 KEEP=/etc/sysupgrade.conf
 INIT=/etc/init.d/nettune
 # installed with nettune when missing; left in place on remove
 PKGS="irqbalance ethtool luci-app-irqbalance"
-# version goes last, so a failed run never claims the new version
-SRC="root/etc/config/nettune
-root/usr/share/nettune/lib.sh
-root/etc/init.d/nettune
-root/etc/hotplug.d/net/99-nettune
-root/etc/hotplug.d/iface/99-nettune
-root/usr/sbin/nettune-status
-root/usr/libexec/nettune-call
-root/lib/upgrade/keep.d/nettune
-htdocs/luci-static/resources/view/nettune/tuning.js
-htdocs/luci-static/resources/view/nettune/software.js
-htdocs/luci-static/resources/view/nettune/overview.js
-htdocs/luci-static/resources/view/nettune/advanced.js
-htdocs/luci-static/resources/nettune/update.js
-root/usr/share/luci/menu.d/luci-app-nettune.json
-root/usr/share/rpcd/acl.d/luci-app-nettune.json
-root/usr/share/nettune/version"
+N=net/nettune/files
+L=applications/luci-app-nettune
+# repo file and where it goes; version goes last, so a failed run never claims the new version
+SRC="$N/nettune.config /etc/config/nettune
+$N/lib.sh /usr/share/nettune/lib.sh
+$N/nettune.init /etc/init.d/nettune
+$N/nettune.hotplug-net /etc/hotplug.d/net/99-nettune
+$N/nettune.hotplug-iface /etc/hotplug.d/iface/99-nettune
+$N/nettune-status /usr/sbin/nettune-status
+$N/nettune.keep /lib/upgrade/keep.d/nettune
+$L/root/usr/libexec/rpcd/luci.nettune /usr/libexec/rpcd/luci.nettune
+$L/htdocs/luci-static/resources/view/nettune/tuning.js /www/luci-static/resources/view/nettune/tuning.js
+$L/htdocs/luci-static/resources/view/nettune/overview.js /www/luci-static/resources/view/nettune/overview.js
+$L/htdocs/luci-static/resources/nettune/update.js /www/luci-static/resources/nettune/update.js
+$L/root/usr/share/luci/menu.d/luci-app-nettune.json /usr/share/luci/menu.d/luci-app-nettune.json
+$L/root/usr/share/rpcd/acl.d/luci-app-nettune.json /usr/share/rpcd/acl.d/luci-app-nettune.json
+$N/version /usr/share/nettune/version"
 # not downloaded, but must survive a sysupgrade too
 EXTRA="/etc/rc.d/S99nettune /etc/nettune.state"
-# r6s-tune, the name before 2.0.0
+# r6s-tune, the name before 2.0.0, and nettune files dropped since
 OLDINIT=/etc/init.d/r6s-tune
-OLD="$OLDINIT /usr/sbin/r6s-status /usr/libexec/r6s-tune-call /usr/share/r6s-tune/version
+OLD="/usr/libexec/nettune-call
+/www/luci-static/resources/view/nettune/software.js
+/www/luci-static/resources/view/nettune/advanced.js
+$OLDINIT /usr/sbin/r6s-status /usr/libexec/r6s-tune-call /usr/share/r6s-tune/version
 /www/luci-static/resources/view/r6s-tune.js
 /www/luci-static/resources/view/r6s-tune/overview.js
 /www/luci-static/resources/view/r6s-tune/advanced.js
@@ -46,11 +49,7 @@ has() { [ -f "/usr/lib/opkg/info/$1.control" ] || grep -qsx "P:$1" /lib/apk/db/i
 	[ -x "$i" ] && { "$i" stop; "$i" disable; }
 done
 
-for s in $SRC; do
-	case "$s" in
-		htdocs/*) d=/www/${s#htdocs/} ;;
-		*)        d=/${s#root/} ;;
-	esac
+echo "$SRC" | while read -r s d; do
 	case "$d" in
 		/etc/init.d/*|/usr/libexec/*|/usr/sbin/*) m=755 ;;
 		*)                                        m=644 ;;
@@ -75,7 +74,7 @@ for s in $SRC; do
 		echo "failed: $URL/$s" >&2
 		exit 1
 	fi
-done
+done || exit 1
 
 if [ "$1" = remove ]; then
 	rm -f /etc/nettune.state /var/run/nettune.applied /var/run/nettune.restored
@@ -90,8 +89,8 @@ else
 		*)      logger -t nettune "updated $old -> $new" ;;
 	esac
 
-	# missing PKGS: only on a first install or from before 2.3.0, so a package removed on the
-	# Software tab stays removed
+	# missing PKGS: only on a first install or from before 2.3.0, so a package removed since
+	# stays removed
 	case "$old" in ''|1.*|2.[0-2].*) ;; *) PKGS= ;; esac
 	# apk (OpenWrt 25.12 on) or opkg, under LuCI's package lock;
 	# nettune works without them, so a failure is logged and reported but the install goes on
@@ -110,7 +109,7 @@ else
 			logger -t nettune "installed package $p"
 		else
 			logger -t nettune "installing package $p failed"
-			echo "failed: package $p, install it from the Software tab" >&2
+			echo "failed: package $p, install it with apk or opkg" >&2
 		fi
 	done
 
@@ -135,6 +134,7 @@ fi
 
 for d in $OLD; do
 	rm -f "$d"
+	[ -f "$KEEP" ] && sed -i "\\|^$d\$|d" "$KEEP"
 	case "${d%/*}" in */r6s-tune) rmdir "${d%/*}" 2>/dev/null ;; esac
 done
 rm -f /etc/r6s-tune.state

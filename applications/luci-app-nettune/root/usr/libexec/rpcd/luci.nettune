@@ -1,0 +1,122 @@
+#!/bin/sh
+# /usr/libexec/rpcd/luci.nettune - ubus object luci.nettune for luci-app-nettune
+#   status  tuning state, CPUs and ports as JSON
+#   report  text of /usr/sbin/nettune-status
+#   check   installed version against the one on GitHub main
+
+. /usr/share/libubox/jshn.sh
+. /usr/share/nettune/lib.sh
+
+URL=https://raw.githubusercontent.com/choppyc79/nettune/main/net/nettune/files/version
+VER=/usr/share/nettune/version
+INIT=/etc/init.d/nettune
+
+r() { cat "$1" 2>/dev/null; }
+yn() { "$@" >/dev/null 2>&1 && echo 1 || echo 0; }
+
+# x.y.z -> comparable integer
+num() { echo "$1" | awk -F. '{ printf "%d%03d%03d", $1, $2, $3 }'; }
+
+# OR of the hex masks in the given files (single-word masks)
+ormask() {
+	local f v m=0
+	for f in "$@"; do
+		v=$(r "$f"); v=${v##*,}
+		[ -n "$v" ] && m=$((m | 0x$v))
+	done
+	printf '%x\n' "$m"
+}
+
+status() {
+	local c d dev drv f i irq fast flow
+
+	if [ ! -x /etc/init.d/irqbalance ]; then irq="not installed"
+	elif pidof irqbalance >/dev/null; then irq=running
+	else irq=stopped
+	fi
+	flow=off
+	[ "$(uci -q get 'firewall.@defaults[0].flow_offloading')" = 1 ] && flow=software
+	[ "$flow" = software ] && [ "$(uci -q get 'firewall.@defaults[0].flow_offloading_hw')" = 1 ] && flow=hardware
+	fast=" $(nt_fast | tr '\n' ' ')"
+
+	json_add_string version "$cur"
+	json_add_boolean applied "$(yn [ -f /var/run/nettune.applied ])"
+	json_add_boolean boot "$(yn "$INIT" enabled)"
+	json_add_string governor "$(r "$NT_CPU/cpu0/cpufreq/scaling_governor")"
+	json_add_string governors "$(r "$NT_CPU/cpu0/cpufreq/scaling_available_governors")"
+	json_add_string packet_steering "$(uci -q get network.globals.packet_steering)"
+	json_add_string irqbalance "$irq"
+	json_add_string flow "$flow"
+	json_add_boolean ethtool "$(yn command -v ethtool)"
+
+	# current value of each kernel limit, by uci option
+	json_add_object sysctl
+	for f in $NT_SYSCTL; do
+		json_add_string "${f%%=*}" "$(r "$(nt_sysctl "${f#*=}")")"
+	done
+	json_close_object
+
+	json_add_array cpus
+	for c in $(nt_cpus); do
+		json_add_object ""
+		json_add_int id "$c"
+		json_add_int mhz $(($(r "$NT_CPU/cpu$c/cpufreq/cpuinfo_max_freq" || echo 0) / 1000))
+		json_add_string governor "$(r "$NT_CPU/cpu$c/cpufreq/scaling_governor")"
+		json_add_boolean fast "$(yn [ "${fast#* "$c" }" != "$fast" ])"
+		json_close_object
+	done
+	json_close_array
+
+	json_add_array ports
+	for dev in $(nt_ports); do
+		d=/sys/class/net/$dev
+		drv=$(readlink "$d/device/driver"); drv=${drv##*/}
+		set -- "$d"/queues/rx-*
+		json_add_object ""
+		json_add_string name "$dev"
+		json_add_string driver "$drv"
+		json_add_boolean rss "$(yn nt_rss "$dev")"
+		json_add_string link "$(r "$d/operstate")"
+		json_add_string speed "$(r "$d/speed")"
+		# speeds in Mb/s the port supports, from its link modes (needs ethtool)
+		json_add_string speeds "$(ethtool "$dev" 2>/dev/null |
+			sed -n '/Supported link modes:/,/:/{s/^.*modes://; p}' | grep -o '[0-9]*base' | sed 's/base//' | sort -nu | xargs)"
+		json_add_int rxq $#
+		json_add_string rps "$(ormask "$d"/queues/rx-*/rps_cpus)"
+		set -- "$d"/queues/tx-*
+		json_add_int txq $#
+		json_add_string xps "$(ormask "$d"/queues/tx-*/xps_cpus)"
+		# CPUs currently taking the port's interrupts
+		json_add_string irq "$(for i in $(nt_irqs "$dev"); do
+			r "/proc/irq/$i/effective_affinity_list" || r "/proc/irq/$i/smp_affinity_list"
+		done | sort -un | xargs)"
+		json_close_object
+	done
+	json_close_array
+}
+
+report() {
+	json_add_string text "$(/usr/sbin/nettune-status 2>&1)"
+}
+
+check() {
+	local new
+	new=$(wget -qT 10 -O - "$URL" 2>/dev/null)
+	case "$new" in
+		''|*[!0-9.]*|.*|*.|*..*) json_add_string error "Could not read the latest version from GitHub"; return ;;
+	esac
+	json_add_string installed "$cur"
+	json_add_string latest "$new"
+	json_add_boolean available "$(yn [ "$(num "$new")" -gt "$(num "$cur")" ])"
+}
+
+cur=$(r "$VER")
+
+case "$1" in
+	list) echo '{ "status": {}, "report": {}, "check": {} }' ;;
+	call)
+		case "$2" in
+			status|report|check) json_init; "$2"; json_dump ;;
+		esac
+		;;
+esac
