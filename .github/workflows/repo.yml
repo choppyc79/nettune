@@ -47,7 +47,14 @@ jobs:
           # without the key the SDK would sign with a random one routers do not trust
           [ -n "$KEY" ] || { echo "::error::secret ${{ matrix.secret }} is not set"; exit 1; }
           printf '%s\n' "$KEY" >${{ matrix.keyfile }}
-          [ ${{ matrix.fmt }} = apk ] && openssl ec -in private-key.pem -pubout -out public-key.pem 2>/dev/null
+          # the secret must be the private half of the key routers are given from keys/
+          if [ ${{ matrix.fmt }} = apk ]; then
+            openssl ec -in private-key.pem -pubout -out public-key.pem 2>/dev/null
+            cmp -s public-key.pem ../nettune/keys/nettune-apk.pem || { echo "::error::APK_KEY does not match keys/nettune-apk.pem"; exit 1; }
+          else
+            [ "$(staging_dir/host/bin/usign -F -s key-build)" = "$(staging_dir/host/bin/usign -F -p ../nettune/keys/nettune-usign.pub)" ] \
+              || { echo "::error::USIGN_KEY does not match keys/nettune-usign.pub"; exit 1; }
+          fi
           sed -i '/packages\|routing\|telephony\|video/d' feeds.conf.default
           echo "src-link nettune $GITHUB_WORKSPACE/nettune" >>feeds.conf.default
           ./scripts/feeds update -a >/dev/null
