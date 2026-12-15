@@ -44,6 +44,9 @@ jobs:
           done
       - name: Version format
         run: grep -qxE '[0-9]+\.[0-9]+\.[0-9]+' "$VERSION_FILE"
+      - name: Legacy version copy
+        # read by the 2.x updater on routers; remove once they have moved to 3.x
+        run: cmp "$VERSION_FILE" luci-app-nettune/root/usr/share/nettune/version
       - name: Version bumped
         if: github.event_name == 'pull_request'
         run: |

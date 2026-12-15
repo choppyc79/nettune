@@ -172,7 +172,7 @@ applications/luci-app-nettune/              package luci-app-nettune (LuCI app)
 
 Work is done on `dev` and merged to `main` by pull request.
 
-Routers only see an update when `net/nettune/files/version` on `main` goes up, so bump it in any pull request that changes `net/`, `applications/` or `install.sh`. The `lint` check fails the pull request if you forget.
+Routers only see an update when `net/nettune/files/version` on `main` goes up, so bump it in any pull request that changes `net/`, `applications/` or `install.sh`. Copy it to `luci-app-nettune/root/usr/share/nettune/version` too: routers on 2.x read that path, and `lint` fails if the two differ. The `lint` check fails the pull request if you forget.
 
 ## Licence
 
