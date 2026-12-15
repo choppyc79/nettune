@@ -105,6 +105,37 @@ Syslog (`logread -e nettune`) gets one line per port and one summary line on `st
 
 When a nettune page opens, the router compares its version with the one on `main`, once per login session, and a notice at the top of the page says when a newer one is out. Nothing is downloaded or installed from LuCI: update with the package manager if nettune came from a feed, or re-run the install command below. Turn the check off with **Check for updates** on the Tuning page's Expert tab (`option update_check`). With it off, nothing contacts GitHub.
 
+## Package repository
+
+Built packages are published at `https://choppyc79.github.io/nettune/`, rebuilt on every change to `main`. Both packages are architecture-independent, so this works on any target.
+
+OpenWrt 25.12 and later (apk):
+
+```sh
+wget -O /etc/apk/keys/nettune.pem https://choppyc79.github.io/nettune/keys/nettune-apk.pem
+echo https://choppyc79.github.io/nettune/apk/packages.adb >>/etc/apk/repositories.d/customfeeds.list
+apk update && apk add luci-app-nettune
+```
+
+OpenWrt 24.10 and older (opkg):
+
+```sh
+wget -O /tmp/nettune.pub https://choppyc79.github.io/nettune/keys/nettune-usign.pub && opkg-key add /tmp/nettune.pub
+echo 'src/gz nettune https://choppyc79.github.io/nettune/ipk' >>/etc/opkg/customfeeds.conf
+opkg update && opkg install luci-app-nettune
+```
+
+Updates then come with `apk upgrade` / `opkg upgrade luci-app-nettune nettune`. Settings survive a sysupgrade, but the packages are not in the official feeds, so attended sysupgrade cannot build them in: reinstall them after the upgrade, or build them into your own image.
+
+**Coming from install.sh:** the files already exist, so stop the files being kept over the packaged ones and let the package take them:
+
+```sh
+sed -i '/nettune/d' /etc/sysupgrade.conf
+apk add --force-overwrite luci-app-nettune        # or: opkg install --force-overwrite luci-app-nettune
+```
+
+Your `/etc/config/nettune` is kept.
+
 ## Install on a running router
 
 ```sh
@@ -166,6 +197,7 @@ applications/luci-app-nettune/              package luci-app-nettune (LuCI app)
   root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, check
   root/usr/share/luci/menu.d/luci-app-nettune.json
   root/usr/share/rpcd/acl.d/luci-app-nettune.json
+keys/                                       public signing keys of the package repository
 ```
 
 ## Releasing

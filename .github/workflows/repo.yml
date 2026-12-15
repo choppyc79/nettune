@@ -1,0 +1,85 @@
+name: repo
+
+# builds nettune and luci-app-nettune and publishes them as signed opkg and apk
+# repositories on GitHub Pages; both packages are arch "all", so one index serves every target
+on:
+  push:
+    branches: [main]
+    paths: ['net/**', 'applications/**', 'keys/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          # opkg (OpenWrt 24.10 and older): usign key, Packages + Packages.sig
+          - { fmt: ipk, sdk: 24.10.4, secret: USIGN_KEY, keyfile: key-build }
+          # apk (OpenWrt 25.12 and later): ECDSA key, signed packages + packages.adb
+          - { fmt: apk, sdk: 25.12.6, secret: APK_KEY, keyfile: private-key.pem }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: nettune
+
+      - name: SDK
+        run: |
+          sudo apt-get install -y -qq gawk rsync zstd >/dev/null
+          base=https://downloads.openwrt.org/releases/${{ matrix.sdk }}/targets/x86/64
+          f=$(curl -sf "$base/" | grep -o 'openwrt-sdk[^"]*\.tar\.zst' | head -n1)
+          curl -sfL "$base/$f" | tar --zstd -x
+          mv openwrt-sdk-* sdk
+
+      - name: Build
+        working-directory: sdk
+        env:
+          KEY: ${{ secrets[matrix.secret] }}
+        run: |
+          # without the key the SDK would sign with a random one routers do not trust
+          [ -n "$KEY" ] || { echo "::error::secret ${{ matrix.secret }} is not set"; exit 1; }
+          printf '%s\n' "$KEY" >${{ matrix.keyfile }}
+          [ ${{ matrix.fmt }} = apk ] && openssl ec -in private-key.pem -pubout -out public-key.pem 2>/dev/null
+          sed -i '/packages\|routing\|telephony\|video/d' feeds.conf.default
+          echo "src-link nettune $GITHUB_WORKSPACE/nettune" >>feeds.conf.default
+          ./scripts/feeds update -a >/dev/null
+          ./scripts/feeds install -p nettune nettune luci-app-nettune
+          make defconfig </dev/null >/dev/null
+          make package/nettune/compile package/luci-app-nettune/compile -j"$(nproc)" </dev/null
+          make package/index </dev/null
+          mkdir -p "$GITHUB_WORKSPACE/site/${{ matrix.fmt }}"
+          cd bin/packages/x86_64/nettune
+          cp *.${{ matrix.fmt }} index.json $(ls Packages Packages.gz Packages.sig packages.adb 2>/dev/null) "$GITHUB_WORKSPACE/site/${{ matrix.fmt }}/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.fmt }}
+          path: site/${{ matrix.fmt }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: site
+      - run: cp -r keys site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v4
