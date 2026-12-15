@@ -2,17 +2,18 @@ name: repo
 
 # builds nettune and luci-app-nettune and publishes them as signed opkg and apk
 # repositories on GitHub Pages; both packages are arch "all", so one index serves every target
+# dev only builds (packages downloadable from the run); main also publishes
 on:
   push:
-    branches: [main]
-    paths: ['net/**', 'applications/**', 'keys/**']
+    branches: [main, dev]
+    paths: ['net/**', 'applications/**', 'keys/**', '.github/workflows/repo.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -65,6 +66,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       pages: write
