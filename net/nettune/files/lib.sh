@@ -1,0 +1,86 @@
+#!/bin/sh
+# sourced by /etc/init.d/nettune, the luci.nettune rpcd plugin and nettune-status
+
+NT_CPU=/sys/devices/system/cpu
+# kernel limits and conntrack timeouts: uci option=sysctl key
+NT_SYSCTL="backlog=net.core.netdev_max_backlog
+budget=net.core.netdev_budget
+budget_usecs=net.core.netdev_budget_usecs
+ct_max=net.netfilter.nf_conntrack_max
+ct_udp=net.netfilter.nf_conntrack_udp_timeout
+ct_udp_stream=net.netfilter.nf_conntrack_udp_timeout_stream
+ct_tcp=net.netfilter.nf_conntrack_tcp_timeout_established"
+
+# sysctl key -> its file
+nt_sysctl() { echo "/proc/sys/$(echo "$1" | tr . /)"; }
+
+# physical Ethernet ports: have a driver and no DEVTYPE (wlan, dsa, bridge, vlan all set one)
+nt_ports() {
+	local d
+	for d in /sys/class/net/*; do
+		[ -e "$d/device/driver" ] || continue
+		grep -qs '^DEVTYPE=' "$d/uevent" || echo "${d##*/}"
+	done
+}
+
+# port $1 spreads its load in hardware (RSS): more than one RX queue, each with its own MSI vector
+nt_rss() {
+	local d=/sys/class/net/$1
+	set -- "$d"/queues/rx-*
+	[ $# -gt 1 ] && [ "$(ls "$d/device/msi_irqs" 2>/dev/null | wc -l)" -ge $# ]
+}
+
+# CPU numbers
+nt_cpus() {
+	local c
+	for c in "$NT_CPU"/cpu[0-9]*; do echo "${c##*cpu}"; done | sort -n
+}
+
+# relative speed of CPU $1: its capacity, else its top frequency, else all equal
+nt_speed() {
+	cat "$NT_CPU/cpu$1/cpu_capacity" 2>/dev/null ||
+		cat "$NT_CPU/cpu$1/cpufreq/cpuinfo_max_freq" 2>/dev/null || echo 1
+}
+
+# the fast cores: within 10% of the best one, so every CPU on a symmetric system
+nt_fast() {
+	local c s max=0
+	for c in $(nt_cpus); do
+		s=$(nt_speed "$c")
+		[ "$s" -gt "$max" ] && max=$s
+	done
+	for c in $(nt_cpus); do
+		[ $(($(nt_speed "$c") * 10)) -ge $((max * 9)) ] && echo "$c"
+	done
+}
+
+# $1=all|fast|custom $2=custom CPU list -> CPU numbers (unknown CPUs dropped, nothing left = all)
+nt_pick() {
+	local c out=
+	case "$1" in
+		fast) nt_fast; return ;;
+		custom) for c in $2; do [ -d "$NT_CPU/cpu$c" ] && out="$out $c"; done ;;
+	esac
+	if [ -n "$out" ]; then echo $out; else nt_cpus; fi
+}
+
+# CPU numbers -> hex mask (first 32 CPUs)
+nt_mask() {
+	local c m=0
+	for c in "$@"; do
+		[ "$c" -lt 32 ] && m=$((m | (1 << c)))
+	done
+	printf '%x\n' "$m"
+}
+
+# IRQ numbers of port $1: the MSI vectors of its PCI device, else the lines in /proc/interrupts
+# naming the port or its device (platform NICs, e.g. ipqess: c080000.ethernet:rxq0)
+nt_irqs() {
+	local d=/sys/class/net/$1/device
+	if [ -d "$d/msi_irqs" ]; then
+		ls "$d/msi_irqs"
+	else
+		awk -v p="$1" -v q="$(basename "$(readlink -f "$d")")" \
+			'{ n = $NF; sub(/[:-].*/, "", n); if (n == p || n == q) { sub(/:/, "", $1); print $1 } }' /proc/interrupts
+	fi
+}

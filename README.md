@@ -81,6 +81,8 @@ The first Apply saves what it finds. Restore puts back only what Apply changed: 
 | Enable / Disable at boot | `/etc/init.d/nettune enable` / `disable` |
 | Refresh | re-reads the status |
 
+Below that, the output of `/usr/sbin/nettune-status` (also works over SSH) in System, CPU, Ports and Settings tabs.
+
 Restore only lasts past a reboot if start at boot is disabled as well.
 
 **Tuning** edits `/etc/config/nettune`. Save & Apply re-applies straight away while the tuning is applied; otherwise the settings are used at the next Apply or boot.
@@ -89,7 +91,7 @@ At boot, with start at boot enabled, the tuning is applied as soon as the first 
 
 While the tuning is applied it is also re-applied whenever a network device appears (`/etc/hotplug.d/net/99-nettune`). That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events: the rockchip target's `40-net-smp-affinity` re-sets the interrupt CPUs of the ports every time, for example when `pppoe-wan` or an `ifb` device is created after boot.
 
-**Software** lists the packages nettune uses, with an Install or Remove button for each, using the router's own package manager: `apk` on OpenWrt 25.12 and later, `opkg` before that. All three are installed with nettune, and nettune turns irqbalance on and off as the Tuning tab needs. Any of them can be removed: nettune still works, and the settings that need a removed package do nothing.
+**Optional packages.** nettune uses these when they are installed and turns irqbalance on and off as the Tuning tab needs. Install or remove them with the router's package manager (`apk` on OpenWrt 25.12 and later, `opkg` before that). Without them nettune still works, and the settings that need them do nothing.
 
 | Package | Used for |
 |---|---|
@@ -97,21 +99,42 @@ While the tuning is applied it is also re-applied whenever a network device appe
 | `ethtool` | The Port features tab. |
 | `luci-app-irqbalance` | A LuCI page for irqbalance's own settings. |
 
-Install refreshes the package lists first, so the router needs internet access. Removing `irqbalance` removes `luci-app-irqbalance` too, since that needs it. If the tuning is applied it is re-applied after either, so it matches what is installed.
-
-Below that, the output of `/usr/sbin/nettune-status` (also works over SSH) in System, CPU, Ports and Settings tabs.
-
-**Advanced** has the installed version, **Check now**, the automatic check setting and the source link.
-
 Syslog (`logread -e nettune`) gets one line per port and one summary line on `start`, one `re-applied` line on Save & Apply, a hotplug re-apply or a boot that finds it already applied, one line on `stop`, and one line when nettune is installed, updated or removed.
 
 ## Updating
 
-When a nettune page opens, the browser asks the router for the version on `main`, once per login session; nothing runs on the router in the background. If `main` is newer, a banner at the top of every nettune tab offers the update, and **Update...** asks for confirmation before anything is installed. The Advanced tab shows the version with **Check now** and the **Check automatically** setting (`option update_check`, on by default) to turn the automatic check off.
+When a nettune page opens, the router compares its version with the one on `main`, once per login session, and a notice at the top of the page says when a newer one is out. Nothing is downloaded or installed from LuCI: update with the package manager if nettune came from a feed, or re-run the install command below. Turn the check off with **Check for updates** on the Tuning page's Expert tab (`option update_check`). With it off, nothing contacts GitHub.
 
-Update downloads `install.sh` from `main`, syntax-checks it and runs it, then reloads the page. It replaces the scripts and LuCI files. Your settings and the tuning in effect are not touched: press Re-apply afterwards to run the new script.
+## Package repository
 
-With automatic checks off, nothing contacts GitHub until you press Check now. Nothing contacts the package feeds except the install below and the Install button on the Software tab.
+Built packages are published at `https://choppyc79.github.io/nettune/`, rebuilt on every change to `main`. Both packages are architecture-independent, so this works on any target.
+
+OpenWrt 25.12 and later (apk):
+
+```sh
+wget -O /etc/apk/keys/nettune.pem https://choppyc79.github.io/nettune/keys/nettune-apk.pem
+echo https://choppyc79.github.io/nettune/apk/packages.adb >>/etc/apk/repositories.d/customfeeds.list
+apk update && apk add luci-app-nettune
+```
+
+OpenWrt 24.10 and older (opkg):
+
+```sh
+wget -O /tmp/nettune.pub https://choppyc79.github.io/nettune/keys/nettune-usign.pub && opkg-key add /tmp/nettune.pub
+echo 'src/gz nettune https://choppyc79.github.io/nettune/ipk' >>/etc/opkg/customfeeds.conf
+opkg update && opkg install luci-app-nettune
+```
+
+Updates then come with `apk upgrade` / `opkg upgrade luci-app-nettune nettune`. Settings survive a sysupgrade, but the packages are not in the official feeds, so attended sysupgrade cannot build them in: reinstall them after the upgrade, or build them into your own image.
+
+**Coming from install.sh:** the files already exist, so stop the files being kept over the packaged ones and let the package take them:
+
+```sh
+sed -i '/nettune/d' /etc/sysupgrade.conf
+apk add --force-overwrite luci-app-nettune        # or: opkg install --force-overwrite luci-app-nettune
+```
+
+Your `/etc/config/nettune` is kept.
 
 ## Install on a running router
 
@@ -123,7 +146,7 @@ Then reload the LuCI page (Ctrl+F5 if the menu entry does not show).
 
 The script copies the files into place, adds them to `/etc/sysupgrade.conf` so they survive a sysupgrade, clears the LuCI cache and reloads rpcd. An existing `/etc/config/nettune` is never overwritten.
 
-On a first install, or an update from before 2.3.0, it also installs `irqbalance`, `ethtool` and `luci-app-irqbalance` if they are missing, refreshing the package lists first, so the router needs internet access. If that fails nettune is still installed: the failure is printed and logged, and the Software tab can install them later. Later updates leave them alone, so one removed on the Software tab stays removed. Remove leaves all three installed.
+On a first install, or an update from before 2.3.0, it also installs `irqbalance`, `ethtool` and `luci-app-irqbalance` if they are missing, refreshing the package lists first, so the router needs internet access. If that fails nettune is still installed: the failure is printed and logged, and you can install them later with the package manager. Later updates leave them alone, so one you removed stays removed. Remove leaves all three installed.
 
 It does not start or enable `nettune`: use Apply and the boot button on the Overview tab.
 
@@ -137,7 +160,7 @@ wget -qO- https://raw.githubusercontent.com/choppyc79/nettune/main/install.sh | 
 
 ## Build into firmware
 
-Buildroot, as a feed (needs the `luci` feed, the Makefile includes `feeds/luci/luci.mk`):
+The repository is an OpenWrt feed laid out like the upstream ones: `net/nettune` (the service, as in openwrt/packages) and `applications/luci-app-nettune` (the LuCI app, as in openwrt/luci). Buildroot or SDK, with the `luci` feed:
 
 ```sh
 echo 'src-git nettune https://github.com/choppyc79/nettune.git' >>feeds.conf.default
@@ -145,42 +168,43 @@ echo 'src-git nettune https://github.com/choppyc79/nettune.git' >>feeds.conf.def
 ./scripts/feeds install luci-app-nettune
 ```
 
-Then select **LuCI → Applications → luci-app-nettune** in `make menuconfig`. Select `irqbalance`, `ethtool` and `luci-app-irqbalance` as well. The package does not depend on them, so they can still be removed on the Software tab.
+Then select **LuCI → Applications → luci-app-nettune** in `make menuconfig`, which pulls in `nettune`. Select `irqbalance`, `ethtool` and `luci-app-irqbalance` as well if you want them; neither package depends on them.
 
-Installed as a package, the init script is enabled by the standard package postinst, so it runs at boot unless you disable it. `/etc/config/nettune` is a conffile. The Update button still works there: it writes the newer files over the packaged ones.
+Installed as packages, the init script is enabled by the standard package postinst, so it runs at boot unless you disable it. `/etc/config/nettune` is a conffile and `/etc/nettune.state` is kept by `/lib/upgrade/keep.d/nettune`, so both survive a sysupgrade.
 
-Image Builder: add `irqbalance ethtool luci-app-irqbalance` to `PACKAGES`, copy `luci-app-nettune/htdocs/*` to `files/www/` and `luci-app-nettune/root/*` to `files/`. Add an `/etc/rc.d/S99nettune` symlink to `../init.d/nettune` if it should run at first boot.
+Image Builder: build the two packages with the SDK as above and add `nettune luci-app-nettune` (plus `irqbalance ethtool luci-app-irqbalance` if wanted) to `PACKAGES`.
 
 ## Layout
 
 ```
-install.sh                                  installer for a running router, also run by Update
-luci-app-nettune/
-  Makefile                                  luci.mk package, version read from the version file
+install.sh                                  installer for a running router
+net/nettune/                                package nettune (service)
+  Makefile
+  files/nettune.config                      /etc/config/nettune, settings
+  files/nettune.init                        /etc/init.d/nettune, procd, reloads on config change
+  files/nettune.hotplug-iface               /etc/hotplug.d/iface/99-nettune, applies at the first ifup after boot
+  files/nettune.hotplug-net                 /etc/hotplug.d/net/99-nettune, re-applies when a network device appears
+  files/nettune-status                      /usr/sbin/nettune-status, text status
+  files/lib.sh                              /usr/share/nettune/lib.sh, ports, CPUs, interrupts, sysctls
+  files/version                             /usr/share/nettune/version
+  files/nettune.keep                        /lib/upgrade/keep.d/nettune, keeps the saved state across sysupgrade
+applications/luci-app-nettune/              package luci-app-nettune (LuCI app)
+  Makefile                                  luci.mk package
   htdocs/luci-static/resources/view/nettune/
-    tuning.js                               Tuning tab
-    software.js                             Software tab
     overview.js                             Overview tab (state, controls, diagnostics)
-    advanced.js                             Advanced tab (updates)
-  htdocs/luci-static/resources/nettune/update.js   update check, notice and install, shared by the tabs
-  root/etc/config/nettune                   settings
-  root/etc/init.d/nettune                   init script (procd, reloads on config change)
-  root/etc/hotplug.d/iface/99-nettune       applies at the first ifup after boot
-  root/etc/hotplug.d/net/99-nettune         re-applies when a network device appears
-  root/usr/sbin/nettune-status              text status
-  root/usr/libexec/nettune-call             JSON backend: status, check, update, packages, install, remove
-  root/usr/share/nettune/lib.sh             shared shell functions: ports, CPUs, interrupts, sysctls
-  root/usr/share/nettune/version            version, compared by the updater
-  root/lib/upgrade/keep.d/nettune           keeps the saved state across sysupgrade
+    tuning.js                               Tuning tab
+  htdocs/luci-static/resources/nettune/update.js   update notice
+  root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, check
   root/usr/share/luci/menu.d/luci-app-nettune.json
   root/usr/share/rpcd/acl.d/luci-app-nettune.json
+keys/                                       public signing keys of the package repository
 ```
 
 ## Releasing
 
 Work is done on `dev` and merged to `main` by pull request.
 
-Routers only see an update when `luci-app-nettune/root/usr/share/nettune/version` on `main` goes up, so bump it in any pull request that changes `luci-app-nettune/` or `install.sh`. The `lint` check fails the pull request if you forget.
+Routers only see an update when `net/nettune/files/version` on `main` goes up, so bump it in any pull request that changes `net/`, `applications/` or `install.sh`. Copy it to `luci-app-nettune/root/usr/share/nettune/version` too: routers on 2.x read that path, and `lint` fails if the two differ. The `lint` check fails the pull request if you forget.
 
 ## Licence
 

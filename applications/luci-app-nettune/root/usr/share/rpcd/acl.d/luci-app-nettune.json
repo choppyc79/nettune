@@ -1,0 +1,17 @@
+{
+	"luci-app-nettune": {
+		"description": "Grant access to nettune",
+		"read": {
+			"ubus": {
+				"luci.nettune": [ "status", "report", "check" ]
+			},
+			"uci": [ "nettune" ]
+		},
+		"write": {
+			"ubus": {
+				"rc": [ "init" ]
+			},
+			"uci": [ "nettune" ]
+		}
+	}
+}
