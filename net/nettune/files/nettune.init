@@ -84,7 +84,9 @@ nic_get() {
 		pause) "$ETHTOOL" -a "$1" 2>/dev/null |
 			awk '/^RX:/ { r = $2 } /^TX:/ { t = $2 } END { print (r == "on" ? "on" : "off"), (t == "on" ? "on" : "off") }'
 			return ;;
-		eee)   "$ETHTOOL" --show-eee "$1" 2>/dev/null | grep -q 'EEE status: enabled' ;;
+		# on while enabled or still advertising: a PHY can advertise EEE with the status disabled
+		eee)   "$ETHTOOL" --show-eee "$1" 2>/dev/null |
+			awk '/EEE status: enabled/ || (/^[ \t]*Advertised EEE link modes:/ && !/Not reported/) { on = 1 } END { exit !on }' ;;
 		gro)   "$ETHTOOL" -k "$1" 2>/dev/null | grep -q '^generic-receive-offload: on' ;;
 	esac && echo on || echo off
 }
@@ -92,7 +94,8 @@ nic_get() {
 # $1=port $2=eee|pause|gro $3=on|off (pause: $3=rx $4=tx, tx as rx when not given)
 nic_set() {
 	case "$2" in
-		eee)   "$ETHTOOL" --set-eee "$1" eee "$3" ;;
+		# off also stops advertising it, or the link partner can still negotiate it
+		eee)   if [ "$3" = off ]; then "$ETHTOOL" --set-eee "$1" eee off advertise 0; else "$ETHTOOL" --set-eee "$1" eee on; fi ;;
 		pause) "$ETHTOOL" -A "$1" rx "$3" tx "${4:-$3}" ;;
 		gro)   "$ETHTOOL" -K "$1" gro "$3" ;;
 	esac >/dev/null 2>&1
@@ -106,7 +109,20 @@ nic_put() {
 	cur=$(nic_get "$1" "$2")
 	[ "$cur" = "$want" ] && return 0
 	grep -q "^#nic $1 $2 " "$STATE" || echo "#nic $1 $2 $cur" >>"$STATE"
-	nic_set "$1" "$2" $want
+	nic_set "$1" "$2" $want && nic="$nic $2=$3"
+}
+
+# boot: lan can come up before the other ports have opened (r8169 attaches its PHY on open),
+# and EEE, pause and speed can't be set until then; wait up to 5s in all for the selected ports
+nic_wait() {
+	local dev t=5
+	for dev in $(nt_ports); do
+		case " ${nic_ports:-$dev} " in *" $dev "*) ;; *) continue ;; esac
+		while [ "$t" -gt 0 ] && [ $(($(cat "/sys/class/net/$dev/flags") & 1)) = 0 ]; do
+			sleep 1
+			t=$((t - 1))
+		done
+	done
 }
 
 # $1=port: its netifd device section
@@ -236,12 +252,13 @@ load_config() {
 start_service() {
 	local governor steering rps rps_cpus xps xps_cpus rfs_flows packet_steering
 	local irq irq_pin irq_pin_cpus eee pause gro nic_ports link_speed
-	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist pinned ib net adv rss=0 c=0 n=0 k=0
+	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist pinned nic ib net adv rss=0 c=0 n=0 k=0
 
 	# one run at a time: boot, LuCI and the hotplug script can all ask for one
 	procd_lock
 	load_config
 	save_state
+	[ -n "$booting" ] && [ -n "$ETHTOOL" ] && [ "$eee$pause$link_speed" != keepkeepkeep ] && nic_wait
 	rpsmask=$(nt_mask $(nt_pick "$rps" "$rps_cpus"))
 	xpslist=$(nt_pick "$xps" "$xps_cpus")
 	irqlist=$(nt_pick "$irq_pin" "$irq_pin_cpus")
@@ -308,7 +325,7 @@ start_service() {
 
 		# pin: each interrupt of the port to the next CPU in the list; its own affinity is
 		# recorded once (ports can share an interrupt) for irq_reset
-		pinned=
+		pinned= nic=
 		[ "$irq" = pin ] && for i in $(nt_irqs "$dev"); do
 			[ -w "/proc/irq/$i/smp_affinity_list" ] || continue
 			v=$(nth "$k" $irqlist)
@@ -327,7 +344,7 @@ start_service() {
 			done ;;
 		esac
 
-		[ -n "$quiet" ] || logger -t nettune "$dev: $drv rxq=$nq${hw:+ rss} rps=$m${pinned:+ irq=${pinned%,}}"
+		[ -n "$quiet" ] || logger -t nettune "$dev: $drv rxq=$nq${hw:+ rss} rps=$m${pinned:+ irq=${pinned%,}}$nic"
 		n=$((n + 1))
 	done
 	sysctl_put net.core.rps_sock_flow_entries "$c"
@@ -375,6 +392,7 @@ restart() {
 boot() {
 	procd_lock
 	[ -f "$LIVE" ] && return 0
+	booting=1
 	start
 }
 
