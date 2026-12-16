@@ -2,6 +2,7 @@
 'require view';
 'require form';
 'require rpc';
+'require poll';
 'require nettune.update as update';
 
 // "4-7" style text for a list of CPU objects
@@ -19,6 +20,11 @@ function range(list) {
 // 2500 -> "2.5 Gb/s", 100 -> "100 Mb/s"
 function mbps(v) {
 	return v >= 1000 ? '%s Gb/s'.format(v / 1000) : '%d Mb/s'.format(v);
+}
+
+// "eth1 (r8169, now 1 Gb/s)"
+function portLabel(p) {
+	return '%s (%s%s)'.format(p.name, p.driver, p.speed > 0 ? ', ' + _('now %s').format(mbps(p.speed)) : '');
 }
 
 const callStatus = rpc.declare({ object: 'luci.nettune', method: 'status' });
@@ -170,8 +176,7 @@ return view.extend({
 
 		o = s.taboption('nic', form.MultiValue, 'nic_ports', _('Ports'),
 			_('Ports these settings apply to. None selected: all.'));
-		ports.forEach(p => o.value(p.name, '%s (%s%s)'.format(p.name, p.driver,
-			p.speed > 0 ? ', ' + _('now %s').format(mbps(p.speed)) : '')));
+		ports.forEach(p => o.value(p.name, portLabel(p)));
 
 		// speeds any port supports; without ethtool they cannot be read, so the usual ones
 		const speeds = [ ...new Set(ports.flatMap(p => (p.speeds || '').split(' ').filter(v => v > 0).map(Number))) ]
@@ -227,6 +232,14 @@ return view.extend({
 			_('Show a notice when GitHub has a newer version, checked once per login.'));
 		o.default = '1';
 		o.rmempty = false;
+
+		// the speeds above are from page load; keep them live, as Apply re-negotiates the links
+		poll.add(() => L.resolveDefault(callStatus(), {}).then(st => {
+			const field = m.findElement('data-field', 'cbid.nettune.main.nic_ports');
+
+			(st.ports || []).forEach(p => field && field.querySelectorAll('li[data-value="%s"]'.format(p.name))
+				.forEach(li => li.textContent = portLabel(p)));
+		}), 5);
 
 		return m.render().then(node => E([], [ update.banner(), node ]));
 	}
