@@ -1,5 +1,5 @@
 #!/bin/sh
-# /etc/hotplug.d/iface/99-nettune - at boot, apply when the lan interface comes up (br-lan, or its
+# /etc/hotplug.d/iface/10-nettune - at boot, apply when the lan interface comes up (br-lan, or its
 # single port on routers without a bridge; any interface where there is no lan) instead of
 # waiting for the rc.d queue to reach S99nettune. Only while nettune is enabled at boot and has
 # neither been applied nor restored since the boot.

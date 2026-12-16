@@ -84,9 +84,10 @@ nic_get() {
 		pause) "$ETHTOOL" -a "$1" 2>/dev/null |
 			awk '/^RX:/ { r = $2 } /^TX:/ { t = $2 } END { print (r == "on" ? "on" : "off"), (t == "on" ? "on" : "off") }'
 			return ;;
-		# on while enabled or still advertising: a PHY can advertise EEE with the status disabled
-		eee)   "$ETHTOOL" --show-eee "$1" 2>/dev/null |
-			awk '/EEE status: enabled/ || (/^[ \t]*Advertised EEE link modes:/ && !/Not reported/) { on = 1 } END { exit !on }' ;;
+		# unknown while the port can't answer yet (r8169 before it opens), so it is still set;
+		# otherwise the status alone, as some drivers keep listing advertised modes when off
+		eee)   v=$("$ETHTOOL" --show-eee "$1" 2>/dev/null) || { echo unknown; return; }
+			echo "$v" | grep -q 'EEE status: enabled' ;;
 		gro)   "$ETHTOOL" -k "$1" 2>/dev/null | grep -q '^generic-receive-offload: on' ;;
 	esac && echo on || echo off
 }
@@ -108,7 +109,7 @@ nic_put() {
 	[ "$2" = pause ] && want="$3 $3"
 	cur=$(nic_get "$1" "$2")
 	[ "$cur" = "$want" ] && return 0
-	grep -q "^#nic $1 $2 " "$STATE" || echo "#nic $1 $2 $cur" >>"$STATE"
+	[ "$cur" = unknown ] || grep -q "^#nic $1 $2 " "$STATE" || echo "#nic $1 $2 $cur" >>"$STATE"
 	nic_set "$1" "$2" $want && nic="$nic $2=$3"
 }
 

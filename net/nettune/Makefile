@@ -38,7 +38,7 @@ define Package/nettune/install
 	$(INSTALL_CONF) ./files/nettune.config $(1)/etc/config/nettune
 	$(INSTALL_BIN) ./files/nettune.init $(1)/etc/init.d/nettune
 	$(INSTALL_DATA) ./files/nettune.hotplug-net $(1)/etc/hotplug.d/net/99-nettune
-	$(INSTALL_DATA) ./files/nettune.hotplug-iface $(1)/etc/hotplug.d/iface/99-nettune
+	$(INSTALL_DATA) ./files/nettune.hotplug-iface $(1)/etc/hotplug.d/iface/10-nettune
 	$(INSTALL_BIN) ./files/nettune-status $(1)/usr/sbin/nettune-status
 	$(INSTALL_DATA) ./files/lib.sh $(1)/usr/share/nettune/lib.sh
 	$(INSTALL_DATA) ./files/version $(1)/usr/share/nettune/version
