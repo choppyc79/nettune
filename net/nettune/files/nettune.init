@@ -142,7 +142,11 @@ link_back() {
 link_adv() {
 	[ -n "$ETHTOOL" ] || return 0
 	if [ "$2" = - ]; then
-		"$ETHTOOL" -s "$1" autoneg on
+		# netlink ethtool keeps the advertised modes on a bare "autoneg on", so name every
+		# supported one; the ioctl build rejects names, and there "autoneg on" re-advertises all
+		"$ETHTOOL" -s "$1" autoneg on advertise $("$ETHTOOL" "$1" 2>/dev/null |
+			sed -n '/Supported link modes/,/Supported pause/p' | grep -o '[0-9]*base[^ ]*' | sed 's/$/ on/') ||
+			"$ETHTOOL" -s "$1" autoneg on
 	else
 		[ "$("$ETHTOOL" "$1" 2>/dev/null | sed -n '/Advertised link modes/,/Advertised pause/p' |
 			grep -o '[0-9]*base' | sort -u)" = "${2}base" ] ||
