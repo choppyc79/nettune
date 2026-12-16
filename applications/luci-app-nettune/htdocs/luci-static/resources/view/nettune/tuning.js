@@ -228,11 +228,6 @@ return view.extend({
 		limit('expert', 'budget_usecs', _('Poll round time limit'),
 			_('Microseconds per network poll round.'));
 
-		o = s.taboption('expert', form.Flag, 'update_check', _('Check for updates'),
-			_('Show a notice when GitHub has a newer version, checked once per login.'));
-		o.default = '1';
-		o.rmempty = false;
-
 		// the speeds above are from page load; keep them live, as Apply re-negotiates the links.
 		// Only the label: a multi-select item also holds the checkbox ui.Dropdown put in it
 		poll.add(() => L.resolveDefault(callStatus(), {}).then(st => {
