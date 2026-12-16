@@ -107,7 +107,11 @@ Syslog (`logread -e nettune`) gets one line per port and one summary line on `st
 
 ## Updating
 
-When a nettune page opens, the router compares its version with the one on `main`, once per login session, and a notice at the top of the page says when a newer one is out. Nothing is downloaded or installed from LuCI: update with the package manager if nettune came from a feed, or re-run the install command below. Turn the check off with **Check for updates** on the Tuning page's Expert tab (`option update_check`). With it off, nothing contacts GitHub.
+Once per login the router compares its version with the one on `main` (on the Status overview LuCI opens after login, or the first nettune page), and a notice says when a newer one is out. The answer is kept for the login session, so GitHub is not asked again on every page.
+
+The **Advanced** tab shows the installed and latest versions, with **Check now** and **Update**. Update upgrades `nettune` and `luci-app-nettune` together the way they were installed: with `apk` or `opkg` from the package feed (lists refreshed first), or by re-running `install.sh`. It runs in the background, shows its output, and logs the result to syslog. Reload the page when it is done to load the new LuCI files.
+
+Turn the automatic check off with **Check for updates** on the Advanced tab (`option update_check`). With it off, nothing contacts GitHub unless you press Check now.
 
 ## Package repository
 
@@ -197,8 +201,10 @@ applications/luci-app-nettune/              package luci-app-nettune (LuCI app)
   htdocs/luci-static/resources/view/nettune/
     overview.js                             Overview tab (state, controls, diagnostics)
     tuning.js                               Tuning tab
+    advanced.js                             Advanced tab (version, update, update check)
+  htdocs/luci-static/resources/view/status/include/90_nettune.js   update notice on Status > Overview
   htdocs/luci-static/resources/nettune/update.js   update notice
-  root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, check, service (start/stop/enable/disable of nettune only)
+  root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, check, update, update_status, service (start/stop/enable/disable of nettune only)
   root/usr/share/luci/menu.d/luci-app-nettune.json
   root/usr/share/rpcd/acl.d/luci-app-nettune.json
 keys/                                       public signing keys of the package repository

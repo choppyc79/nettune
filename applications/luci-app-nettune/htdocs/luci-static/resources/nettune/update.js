@@ -9,25 +9,45 @@ const KEY = 'nettune-update';
 const callCheck = rpc.declare({ object: 'luci.nettune', method: 'check' });
 
 return baseclass.extend({
-	// { installed, latest, available }; kept for the browser session, so GitHub is asked once per login;
-	// null when update_check is 0 or GitHub cannot be reached
-	check() {
-		let u = null;
+	// { installed, latest, available, via }, or null when update_check is 0 or GitHub cannot be
+	// reached. GitHub is asked once per login: the answer is kept against the LuCI session, so
+	// every page and browser tab shares it. force asks again, even with update_check off
+	check(force) {
+		const sid = L.env.sessionid;
 
-		try { u = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {}
-		if (u)
-			return Promise.resolve(u);
+		if (force)
+			return this.ask(sid);
 
-		return uci.load('nettune').then(function() {
-			return uci.get('nettune', 'main', 'update_check') == '0' ? null : callCheck();
-		}).then(function(r) {
-			if (!r || r.error)
+		return uci.load('nettune').then(() => {
+			let c = null;
+
+			if (uci.get('nettune', 'main', 'update_check') == '0')
 				return null;
 
-			try { sessionStorage.setItem(KEY, JSON.stringify(r)); } catch (e) {}
+			try { c = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 
-			return r;
+			return (c && c.sid == sid) ? c.r : this.ask(sid);
 		}).catch(() => null);
+	},
+
+	// one request at a time: the Status page include polls while the first may still be waiting
+	ask(sid) {
+		if (!this.pending)
+			this.pending = callCheck().then(function(r) {
+				r = (r && !r.error) ? r : null;
+
+				// a failure is kept too, so a router without internet is not retried on every poll
+				try { localStorage.setItem(KEY, JSON.stringify({ sid: sid, r: r })); } catch (e) {}
+
+				return r;
+			}).catch(() => null).finally(() => { this.pending = null; });
+
+		return this.pending;
+	},
+
+	// after an update the installed version has changed
+	forget() {
+		try { localStorage.removeItem(KEY); } catch (e) {}
 	},
 
 	// notice at the top of a page, filled in later so a slow or missing GitHub never holds the page
@@ -36,7 +56,8 @@ return baseclass.extend({
 
 		this.check().then(u => dom.content(n, (u && u.available) ? E('div', { 'class': 'alert-message notice' }, [
 			E('strong', _('Update available')), ' ',
-			_('nettune %s is on GitHub, %s is installed. Update with the package manager, or re-run install.sh if installed that way.').format(u.latest, u.installed)
+			_('nettune %s is out, %s is installed.').format(u.latest, u.installed), ' ',
+			E('a', { 'href': L.url('admin/network/nettune/advanced') }, _('Update on the Advanced tab'))
 		]) : E([])));
 
 		return n;

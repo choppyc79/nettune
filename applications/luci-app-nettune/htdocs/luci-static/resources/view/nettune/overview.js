@@ -113,12 +113,12 @@ function tabs(text) {
 	});
 
 	const root = E('div', {}, E('div', {}, [
-		pane('sys', _('System'), [
+		pane('sys', _('Router & services'), [
 			table([ _('Item'), _('Value') ], (s.System || []).map(split)),
 			table([ _('Service'), _('State') ], (s.Services || []).map(l => { const r = split(l); return [ r[0], states(r[1]) ]; }))
 		]),
-		pane('cpu', _('CPU'), table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max') ], cpu)),
-		pane('ports', _('Ports'), ports.map(p => E('div', {}, [
+		pane('cpu', _('CPU cores'), table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max') ], cpu)),
+		pane('ports', _('Port queues & IRQs'), ports.map(p => E('div', {}, [
 			E('h4', { 'style': 'display:flex;align-items:center;gap:.4em;flex-wrap:wrap' }, [
 				p.name, ' ',
 				badge(p.up, p.up ? _('up') : _('down')),
@@ -128,7 +128,7 @@ function tabs(text) {
 			]),
 			table([ _('Queue / IRQ'), _('Type'), _('CPUs'), _('Detail') ], p.rows)
 		]))),
-		pane('set', _('Settings'), [
+		pane('set', _('Config & kernel limits'), [
 			table([ _('Option'), _('Value') ], (s.Settings || []).map(l => {
 				const m = l.match(/^([^=]+)='?(.*?)'?$/);
 				return m ? [ mono(m[1]), m[2] ] : [ l, '' ];

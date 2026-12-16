@@ -29,5 +29,14 @@
 			"type": "view",
 			"path": "nettune/tuning"
 		}
+	},
+
+	"admin/network/nettune/advanced": {
+		"title": "Advanced",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "nettune/advanced"
+		}
 	}
 }

@@ -19,6 +19,8 @@ $N/nettune.keep /lib/upgrade/keep.d/nettune
 $L/root/usr/libexec/rpcd/luci.nettune /usr/libexec/rpcd/luci.nettune
 $L/htdocs/luci-static/resources/view/nettune/tuning.js /www/luci-static/resources/view/nettune/tuning.js
 $L/htdocs/luci-static/resources/view/nettune/overview.js /www/luci-static/resources/view/nettune/overview.js
+$L/htdocs/luci-static/resources/view/nettune/advanced.js /www/luci-static/resources/view/nettune/advanced.js
+$L/htdocs/luci-static/resources/view/status/include/90_nettune.js /www/luci-static/resources/view/status/include/90_nettune.js
 $L/htdocs/luci-static/resources/nettune/update.js /www/luci-static/resources/nettune/update.js
 $L/root/usr/share/luci/menu.d/luci-app-nettune.json /usr/share/luci/menu.d/luci-app-nettune.json
 $L/root/usr/share/rpcd/acl.d/luci-app-nettune.json /usr/share/rpcd/acl.d/luci-app-nettune.json
@@ -30,7 +32,6 @@ OLDINIT=/etc/init.d/r6s-tune
 OLD="/usr/libexec/nettune-call
 /etc/hotplug.d/iface/99-nettune
 /www/luci-static/resources/view/nettune/software.js
-/www/luci-static/resources/view/nettune/advanced.js
 $OLDINIT /usr/sbin/r6s-status /usr/libexec/r6s-tune-call /usr/share/r6s-tune/version
 /www/luci-static/resources/view/r6s-tune.js
 /www/luci-static/resources/view/r6s-tune/overview.js
