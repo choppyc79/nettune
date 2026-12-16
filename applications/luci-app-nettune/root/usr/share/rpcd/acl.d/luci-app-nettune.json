@@ -9,7 +9,7 @@
 		},
 		"write": {
 			"ubus": {
-				"rc": [ "init" ]
+				"luci.nettune": [ "service" ]
 			},
 			"uci": [ "nettune" ]
 		}

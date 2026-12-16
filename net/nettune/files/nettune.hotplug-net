@@ -1,6 +1,11 @@
 #!/bin/sh
 # /etc/hotplug.d/net/99-nettune - re-apply when a network device appears: a new port needs its
 # settings, and scripts earlier in this directory can undo them on every one of these events
-# (rockchip's 40-net-smp-affinity re-sets the interrupt CPUs of the ports each time)
+# (rockchip's 40-net-smp-affinity re-sets the interrupt CPUs of the ports each time). Other
+# devices (wlan, bridges, VLANs, ppp) only matter while nettune pins interrupts.
 
-[ "$ACTION" = add ] && [ -f /var/run/nettune.applied ] && /etc/init.d/nettune reload
+[ "$ACTION" = add ] && [ -f /var/run/nettune.applied ] || exit 0
+d=/sys/class/net/$INTERFACE
+{ [ -e "$d/device/driver" ] && ! grep -qs '^DEVTYPE=' "$d/uevent"; } ||
+	[ "$(uci -q get nettune.main.irq)" = pin ] || exit 0
+/etc/init.d/nettune reload

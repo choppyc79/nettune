@@ -3,7 +3,12 @@
 # single port on routers without a bridge; any interface where there is no lan) instead of
 # waiting for the rc.d queue to reach S99nettune. Only while nettune is enabled at boot and has
 # neither been applied nor restored since the boot.
+# Once applied, re-apply on each later ifup: drivers such as r8169 and stmmac request their
+# interrupts only when the port opens, so a port brought up after lan had nothing to pin yet.
 
-[ "$ACTION" = ifup ] && { [ "$INTERFACE" = lan ] || ! uci -q get network.lan >/dev/null; } &&
-	[ ! -e /var/run/nettune.applied ] && [ ! -e /var/run/nettune.restored ] &&
+[ "$ACTION" = ifup ] || exit 0
+if [ -e /var/run/nettune.applied ]; then
+	[ "$INTERFACE" = loopback ] || /etc/init.d/nettune reload
+elif [ ! -e /var/run/nettune.restored ] && { [ "$INTERFACE" = lan ] || ! uci -q get network.lan >/dev/null; }; then
 	/etc/init.d/nettune enabled && /etc/init.d/nettune boot
+fi

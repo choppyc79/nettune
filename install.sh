@@ -57,6 +57,7 @@ echo "$SRC" | while read -r s d; do
 
 	if [ "$1" = remove ]; then
 		rm -f "$d"
+		[ -f "$KEEP" ] && sed -i "\\|^$d\$|d" "$KEEP"
 		case "${d%/*}" in */nettune) rmdir "${d%/*}" 2>/dev/null ;; esac
 		continue
 	fi
@@ -78,7 +79,8 @@ done || exit 1
 
 if [ "$1" = remove ]; then
 	rm -f /etc/nettune.state /var/run/nettune.applied /var/run/nettune.restored
-	[ -f "$KEEP" ] && sed -i '/nettune/d' "$KEEP"
+	# only the lines install added, never the user's own
+	for d in $EXTRA; do [ -f "$KEEP" ] && sed -i "\\|^$d\$|d" "$KEEP"; done
 	logger -t nettune "removed${old:+ $old}"
 else
 	for d in $EXTRA; do keep "$d"; done

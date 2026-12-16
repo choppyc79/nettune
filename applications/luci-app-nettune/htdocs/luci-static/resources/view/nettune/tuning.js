@@ -233,13 +233,14 @@ return view.extend({
 		o.default = '1';
 		o.rmempty = false;
 
-		// the speeds above are from page load; keep them live, as Apply re-negotiates the links
+		// the speeds above are from page load; keep them live, as Apply re-negotiates the links.
+		// Only the label: a multi-select item also holds the checkbox ui.Dropdown put in it
 		poll.add(() => L.resolveDefault(callStatus(), {}).then(st => {
 			const field = m.findElement('data-field', 'cbid.nettune.main.nic_ports');
 
 			(st.ports || []).forEach(p => field && field.querySelectorAll('li[data-value="%s"]'.format(p.name))
-				.forEach(li => li.textContent = portLabel(p)));
-		}), 5);
+				.forEach(li => (li.querySelector('label') || li).textContent = portLabel(p)));
+		}), 15);
 
 		return m.render().then(node => E([], [ update.banner(), node ]));
 	}

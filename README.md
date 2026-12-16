@@ -68,7 +68,11 @@ Fast cores are the CPUs within 10% of the best `cpu_capacity` (or top frequency 
 
 Physical Ethernet ports are the network devices that have a driver and no device type, which leaves out wireless, DSA switch ports, bridges and VLANs.
 
-The first Apply saves what it finds. Restore puts back only what Apply changed: governor, packet steering, irqbalance, pinned interrupts, kernel limits, port features and link speed, and it resets the queues.
+On a router with a DSA switch, the only such port is usually the switch's CPU link (often `eth0`): packet steering and interrupts there cover all switch ports, but the switch ports themselves (`lan1`, `wan`, ...) get no port features or link speed. Select ports on the Port features tab rather than leaving it at all ports: the CPU link is a fixed link, so the kernel refuses a different speed there and EEE or flow control usually has no effect.
+
+The first Apply saves what it finds. Restore puts back only what Apply changed: governor (per CPU), packet steering, irqbalance, pinned interrupts (to their own CPUs), kernel limits including `rps_sock_flow_entries`, port features (flow control RX and TX each) and link speed, and it resets the queues. Restart re-applies in place, without the restore in between.
+
+Kernel limits are written once per Apply. Anything that re-runs `/etc/init.d/sysctl` afterwards, such as a package installing a `sysctl.d` file, puts OpenWrt's values back until the next Apply or Save & Apply.
 
 ## Pages
 
@@ -87,9 +91,9 @@ Restore only lasts past a reboot if start at boot is disabled as well.
 
 **Tuning** edits `/etc/config/nettune`. Save & Apply re-applies straight away while the tuning is applied; otherwise the settings are used at the next Apply or boot.
 
-At boot, with start at boot enabled, the tuning is applied as soon as the `lan` interface comes up (`/etc/hotplug.d/iface/99-nettune`): `br-lan`, or its single port on routers without a bridge, or the first interface up where there is no `lan`. `S99nettune`, which on some builds is a minute or more later, is only the fall-back: it applies if the hotplug script has not, and otherwise does nothing. Restore turns that off until the next boot.
+At boot, with start at boot enabled, the tuning is applied as soon as the `lan` interface comes up (`/etc/hotplug.d/iface/99-nettune`): `br-lan`, or its single port on routers without a bridge, or the first interface up where there is no `lan`. `S99nettune`, which on some builds is a minute or more later, is only the fall-back: it applies if the hotplug script has not, and otherwise does nothing. Restore turns that off until the next boot. Once applied, every later `ifup` re-applies as well: drivers such as `r8169`/`r8125` and `stmmac` only get their interrupts when the port opens, so a port brought up after `lan` (often the WAN) is pinned only then.
 
-While the tuning is applied it is also re-applied whenever a network device appears (`/etc/hotplug.d/net/99-nettune`). That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events: the rockchip target's `40-net-smp-affinity` re-sets the interrupt CPUs of the ports every time, for example when `pppoe-wan` or an `ifb` device is created after boot.
+While the tuning is applied it is also re-applied whenever a physical port appears (`/etc/hotplug.d/net/99-nettune`), and, while NIC interrupts are pinned, whenever any network device appears. That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events: the rockchip target's `40-net-smp-affinity` re-sets the interrupt CPUs of the ports every time, for example when `pppoe-wan` or an `ifb` device is created after boot.
 
 **Optional packages.** nettune uses these when they are installed and turns irqbalance on and off as the Tuning tab needs. Install or remove them with the router's package manager (`apk` on OpenWrt 25.12 and later, `opkg` before that). Without them nettune still works, and the settings that need them do nothing.
 
@@ -170,7 +174,7 @@ echo 'src-git nettune https://github.com/choppyc79/nettune.git' >>feeds.conf.def
 
 Then select **LuCI → Applications → luci-app-nettune** in `make menuconfig`, which pulls in `nettune`. Select `irqbalance`, `ethtool` and `luci-app-irqbalance` as well if you want them; neither package depends on them.
 
-Installed as packages, the init script is enabled by the standard package postinst, so it runs at boot unless you disable it. `/etc/config/nettune` is a conffile and `/etc/nettune.state` is kept by `/lib/upgrade/keep.d/nettune`, so both survive a sysupgrade.
+Installed as packages, the standard package postinst enables the init script and starts it at once, so the tuning is applied on install and at every boot unless you disable it. A package upgrade restores and re-applies; a manual Apply without start at boot enabled is left restored after an upgrade. `/etc/config/nettune` is a conffile and `/etc/nettune.state` is kept by `/lib/upgrade/keep.d/nettune`, so both survive a sysupgrade.
 
 Image Builder: build the two packages with the SDK as above and add `nettune luci-app-nettune` (plus `irqbalance ethtool luci-app-irqbalance` if wanted) to `PACKAGES`.
 
@@ -182,8 +186,8 @@ net/nettune/                                package nettune (service)
   Makefile
   files/nettune.config                      /etc/config/nettune, settings
   files/nettune.init                        /etc/init.d/nettune, procd, reloads on config change
-  files/nettune.hotplug-iface               /etc/hotplug.d/iface/99-nettune, applies when lan comes up after boot
-  files/nettune.hotplug-net                 /etc/hotplug.d/net/99-nettune, re-applies when a network device appears
+  files/nettune.hotplug-iface               /etc/hotplug.d/iface/99-nettune, applies when lan comes up after boot, re-applies on later ifups
+  files/nettune.hotplug-net                 /etc/hotplug.d/net/99-nettune, re-applies when a port (or, while pinning, any device) appears
   files/nettune-status                      /usr/sbin/nettune-status, text status
   files/lib.sh                              /usr/share/nettune/lib.sh, ports, CPUs, interrupts, sysctls
   files/version                             /usr/share/nettune/version
@@ -194,7 +198,7 @@ applications/luci-app-nettune/              package luci-app-nettune (LuCI app)
     overview.js                             Overview tab (state, controls, diagnostics)
     tuning.js                               Tuning tab
   htdocs/luci-static/resources/nettune/update.js   update notice
-  root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, check
+  root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, check, service (start/stop/enable/disable of nettune only)
   root/usr/share/luci/menu.d/luci-app-nettune.json
   root/usr/share/rpcd/acl.d/luci-app-nettune.json
 keys/                                       public signing keys of the package repository

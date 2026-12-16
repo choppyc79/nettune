@@ -17,14 +17,21 @@ on() { [ -x "/etc/init.d/$1" ] && "/etc/init.d/$1" enabled && echo 1 || echo 0; 
 
 # snapshot pre-tune state once, so stop can put it back as it was
 save_state() {
+	local f
 	[ -f "$STATE" ] && return 0
+	# stop sources this file: keep only the characters these values can have
 	cat >"$STATE" <<-EOF
-		ps_uci='$(uci -q get network.globals.packet_steering)'
+		ps_uci='$(uci -q get network.globals.packet_steering | tr -cd 0-9)'
 		ps_boot=$(on packet_steering)
-		irq_uci='$(uci -q get irqbalance.irqbalance.enabled)'
+		irq_uci='$(uci -q get irqbalance.irqbalance.enabled | tr -cd 0-9)'
 		irq_boot=$(on irqbalance)
-		gov='$(cat "$NT_CPU/cpu0/cpufreq/scaling_governor" 2>/dev/null)'
+		gov='$(tr -cd a-z0-9_ <"$NT_CPU/cpu0/cpufreq/scaling_governor" 2>/dev/null)'
 	EOF
+	# each CPU's own governor, for big.LITTLE clusters that differ
+	for f in "$NT_CPU"/cpu*/cpufreq/scaling_governor; do
+		[ -f "$f" ] && echo "#gov $f $(tr -cd a-z0-9_ <"$f")" >>"$STATE"
+	done
+	return 0
 }
 
 # note in the snapshot that start changed $1 (gov, ps, irq), so stop puts back only that
@@ -71,20 +78,22 @@ sysctl_put() {
 	esac
 }
 
-# $1=port $2=eee|pause|gro -> on|off
+# $1=port $2=eee|pause|gro -> on|off (pause: "rx tx", each on|off)
 nic_get() {
 	case "$2" in
+		pause) "$ETHTOOL" -a "$1" 2>/dev/null |
+			awk '/^RX:/ { r = $2 } /^TX:/ { t = $2 } END { print (r == "on" ? "on" : "off"), (t == "on" ? "on" : "off") }'
+			return ;;
 		eee)   "$ETHTOOL" --show-eee "$1" 2>/dev/null | grep -q 'EEE status: enabled' ;;
-		pause) "$ETHTOOL" -a "$1" 2>/dev/null | grep -q '^RX:.*on' ;;
 		gro)   "$ETHTOOL" -k "$1" 2>/dev/null | grep -q '^generic-receive-offload: on' ;;
 	esac && echo on || echo off
 }
 
-# $1=port $2=eee|pause|gro $3=on|off
+# $1=port $2=eee|pause|gro $3=on|off (pause: $3=rx $4=tx, tx as rx when not given)
 nic_set() {
 	case "$2" in
 		eee)   "$ETHTOOL" --set-eee "$1" eee "$3" ;;
-		pause) "$ETHTOOL" -A "$1" rx "$3" tx "$3" ;;
+		pause) "$ETHTOOL" -A "$1" rx "$3" tx "${4:-$3}" ;;
 		gro)   "$ETHTOOL" -K "$1" gro "$3" ;;
 	esac >/dev/null 2>&1
 }
@@ -92,11 +101,12 @@ nic_set() {
 # $1=port $2=feature $3=on|off: change it only if it differs (EEE and pause re-negotiate the link),
 # and keep the old value in the snapshot as a "#nic" line
 nic_put() {
-	local cur
+	local cur want=$3
+	[ "$2" = pause ] && want="$3 $3"
 	cur=$(nic_get "$1" "$2")
-	[ "$cur" = "$3" ] && return 0
+	[ "$cur" = "$want" ] && return 0
 	grep -q "^#nic $1 $2 " "$STATE" || echo "#nic $1 $2 $cur" >>"$STATE"
-	nic_set "$1" "$2" "$3"
+	nic_set "$1" "$2" $want
 }
 
 # $1=port: its netifd device section
@@ -177,11 +187,14 @@ xps_put() {
 	done
 }
 
-# NIC interrupts pinned by an earlier start go back to the default affinity
+# NIC interrupts pinned by an earlier start go back to the affinity they had ("irq mask" lines;
+# a bare irq from before 3.0.2 goes to the default)
 irq_reset() {
-	local i
-	[ -s "$LIVE" ] && while read -r i; do
-		[ -w "/proc/irq/$i/smp_affinity" ] && cat /proc/irq/default_smp_affinity >"/proc/irq/$i/smp_affinity" 2>/dev/null
+	local i a
+	[ -s "$LIVE" ] && while read -r i a; do
+		[ -w "/proc/irq/$i/smp_affinity" ] || continue
+		[ -n "$a" ] || a=$(cat /proc/irq/default_smp_affinity)
+		echo "$a" >"/proc/irq/$i/smp_affinity" 2>/dev/null
 	done <"$LIVE"
 	return 0
 }
@@ -223,7 +236,7 @@ load_config() {
 start_service() {
 	local governor steering rps rps_cpus xps xps_cpus rfs_flows packet_steering
 	local irq irq_pin irq_pin_cpus eee pause gro nic_ports link_speed
-	local f d dev drv nq ncpu hw m i v rpsmask xpslist irqlist pinned ib net adv rss=0 c=0 n=0 k=0
+	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist pinned ib net adv rss=0 c=0 n=0 k=0
 
 	# one run at a time: boot, LuCI and the hotplug script can all ask for one
 	procd_lock
@@ -293,13 +306,15 @@ start_service() {
 			if [ "$m" = 0 ]; then echo 0 >"$f"; else echo "$rfs_flows" >"$f" && c=$((c + rfs_flows)); fi
 		done
 
-		# pin: each interrupt of the port to the next CPU in the list
+		# pin: each interrupt of the port to the next CPU in the list; its own affinity is
+		# recorded once (ports can share an interrupt) for irq_reset
 		pinned=
 		[ "$irq" = pin ] && for i in $(nt_irqs "$dev"); do
 			[ -w "/proc/irq/$i/smp_affinity_list" ] || continue
 			v=$(nth "$k" $irqlist)
+			a=$(cat "/proc/irq/$i/smp_affinity")
 			echo "$v" >"/proc/irq/$i/smp_affinity_list" 2>/dev/null || continue
-			echo "$i" >>"$LIVE"
+			grep -q "^$i " "$LIVE" || echo "$i $a" >>"$LIVE"
 			pinned="$pinned$v,"
 			k=$((k + 1))
 		done
@@ -315,7 +330,7 @@ start_service() {
 		[ -n "$quiet" ] || logger -t nettune "$dev: $drv rxq=$nq${hw:+ rss} rps=$m${pinned:+ irq=${pinned%,}}"
 		n=$((n + 1))
 	done
-	echo "$c" >/proc/sys/net/core/rps_sock_flow_entries
+	sysctl_put net.core.rps_sock_flow_entries "$c"
 
 	for f in $NT_SYSCTL; do
 		config_get v main "${f%%=*}"
@@ -350,6 +365,11 @@ reload_service() {
 	start
 }
 
+# restart without the restore in between: stop + start would re-negotiate changed links twice
+restart() {
+	start
+}
+
 # called by the iface hotplug script when lan comes up, and later by rc.d at S99: whichever
 # gets there first applies; S99 is only the fall-back, so it does nothing once applied
 boot() {
@@ -381,8 +401,14 @@ stop_service() {
 	}
 
 	# put back what start changed, as it was before the first start
-	[ -n "$m_gov" ] && [ -n "$gov" ] && {
-		governors "$gov"
+	[ -n "$m_gov" ] && {
+		if grep -q '^#gov ' "$STATE"; then
+			sed -n 's/^#gov //p' "$STATE" | while read -r f v; do
+				[ -w "$f" ] && [ -n "$v" ] && echo "$v" >"$f" 2>/dev/null
+			done
+		else
+			[ -n "$gov" ] && governors "$gov"
+		fi
 		r="$r governor=$gov"
 	}
 	[ -n "$m_ps" ] && {
@@ -399,7 +425,7 @@ stop_service() {
 		echo "${f#*=}" >"$(nt_sysctl "${f%%=*}")" 2>/dev/null && r="$r ${f##*.}"
 	done
 	[ -n "$ETHTOOL" ] && sed -n 's/^#nic //p' "$STATE" | while read -r dev f v; do
-		nic_set "$dev" "$f" "$v"
+		nic_set "$dev" "$f" $v
 	done
 	grep -q '^#nic ' "$STATE" && r="$r nic-features"
 	# not a pipe: net must reach net_apply
