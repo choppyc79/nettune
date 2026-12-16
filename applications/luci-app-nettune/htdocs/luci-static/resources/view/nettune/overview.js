@@ -6,7 +6,7 @@
 
 const callStatus = rpc.declare({ object: 'luci.nettune', method: 'status' });
 const callReport = rpc.declare({ object: 'luci.nettune', method: 'report', expect: { text: '' } });
-const callInit = rpc.declare({ object: 'rc', method: 'init', params: [ 'name', 'action' ] });
+const callService = rpc.declare({ object: 'luci.nettune', method: 'service', params: [ 'action' ] });
 const ro = !L.hasViewPermission() || null;
 
 const STEER = { '': _('Default'), '0': _('Off'), '1': _('On'), '2': _('On, all CPUs') };
@@ -46,11 +46,12 @@ function val(v, k) {
 	return m ? m[1] : '-';
 }
 
+// strings always go in as text: a lone string child of E() is set as innerHTML
 // theme-neutral card: no ifacebox, its fixed light head stays white on dark themes
 function tile(title, body) {
 	return E('div', { 'style': 'padding:.6em .8em;border:1px solid rgba(128,128,128,.35);border-radius:4px' }, [
 		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-bottom:.3em' }, title),
-		E('div', { 'style': 'font-weight:bold' }, body)
+		E('div', { 'style': 'font-weight:bold' }, [ body ])
 	]);
 }
 
@@ -75,10 +76,10 @@ function table(head, rows) {
 	return E('table', { 'class': 'table', 'style': 'margin-bottom:1em' }, [
 		E('tr', { 'class': 'tr table-titles' }, head.map(t => E('th', { 'class': 'th left' }, t)))
 	].concat(rows.map(r => E('tr', { 'class': 'tr' },
-		r.map((c, i) => E('td', { 'class': 'td left', 'data-title': head[i] }, c))))));
+		r.map((c, i) => E('td', { 'class': 'td left', 'data-title': head[i] }, Array.isArray(c) ? c : [ c ]))))));
 }
 
-const mono = t => E('code', { 'style': 'background:none;padding:0' }, t);
+const mono = t => E('code', { 'style': 'background:none;padding:0' }, [ t ]);
 
 function pane(id, title, body) {
 	return E('div', { 'data-tab': id, 'data-tab-title': title }, body);
@@ -95,7 +96,7 @@ function tabs(text) {
 	const ports = [];
 
 	(s.Interfaces || []).forEach(function(l) {
-		const m = l.match(/^(\S+): (\S+)[^,]*, (\S+), (-?\d+)Mb\/s, (.*)$/);
+		const m = l.match(/^(\S+): (\S+)[^,]*, (\S+), (-?\d+|-)Mb\/s, (.*)$/);
 		const p = ports[ports.length - 1];
 
 		if (m)
@@ -122,8 +123,8 @@ function tabs(text) {
 				p.name, ' ',
 				badge(p.up, p.up ? _('up') : _('down')),
 				E('span', { 'style': 'font-weight:normal;font-size:.85em;opacity:.7' },
-					[ p.driver, p.speed > 0 ? p.speed + ' Mb/s' : '', _('%s RX / %s TX queues').format(val(p.q, 'rx'), val(p.q, 'tx')),
-						val(p.q, 'rss') == 'yes' ? 'RSS' : '' ].filter(x => x).join(' · '))
+					[ [ p.driver, p.speed > 0 ? p.speed + ' Mb/s' : '', _('%s RX / %s TX queues').format(val(p.q, 'rx'), val(p.q, 'tx')),
+						val(p.q, 'rss') == 'yes' ? 'RSS' : '' ].filter(x => x).join(' · ') ])
 			]),
 			table([ _('Queue / IRQ'), _('Type'), _('CPUs'), _('Detail') ], p.rows)
 		]))),
@@ -150,8 +151,13 @@ return view.extend({
 	},
 
 	handleAction(action) {
-		return callInit('nettune', action).then(() => window.location.reload()).catch(function(e) {
-			ui.addNotification(null, E('p', _('"nettune %s" failed: %s').format(action, e.message)), 'error');
+		return callService(action).then(function(r) {
+			if (!r || r.code !== 0)
+				throw new Error(r && r.error ? r.error : _('exit code %s').format(r ? r.code : '?'));
+
+			window.location.reload();
+		}).catch(function(e) {
+			ui.addNotification(null, E('p', [ _('"nettune %s" failed: %s').format(action, e.message) ]), 'error');
 		});
 	},
 

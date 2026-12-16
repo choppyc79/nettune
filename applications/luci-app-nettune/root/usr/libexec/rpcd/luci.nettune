@@ -3,6 +3,7 @@
 #   status  tuning state, CPUs and ports as JSON
 #   report  text of /usr/sbin/nettune-status
 #   check   installed version against the one on GitHub main
+#   service start|stop|enable|disable of /etc/init.d/nettune only, so the ACL needs no rc init
 
 . /usr/share/libubox/jshn.sh
 . /usr/share/nettune/lib.sh
@@ -110,13 +111,26 @@ check() {
 	json_add_boolean available "$(yn [ "$(num "$new")" -gt "$(num "$cur")" ])"
 }
 
+service() {
+	local input action
+	read -r input
+	json_load "$input"
+	json_get_var action action
+	json_init
+	case "$action" in
+		start|stop|enable|disable) "$INIT" "$action" >/dev/null 2>&1; json_add_int code $? ;;
+		*) json_add_string error "unknown action" ;;
+	esac
+}
+
 cur=$(r "$VER")
 
 case "$1" in
-	list) echo '{ "status": {}, "report": {}, "check": {} }' ;;
+	list) echo '{ "status": {}, "report": {}, "check": {}, "service": { "action": "str" } }' ;;
 	call)
 		case "$2" in
 			status|report|check) json_init; "$2"; json_dump ;;
+			service) service; json_dump ;;
 		esac
 		;;
 esac

@@ -30,6 +30,9 @@ jobs:
           shellcheck -s dash -e SC3043,SC2012,SC2086,SC2034 net/nettune/files/lib.sh
           shellcheck -s dash -e SC1091,SC3043,SC2046 applications/luci-app-nettune/root/usr/libexec/rpcd/luci.nettune
           shellcheck -s dash -e SC1091,SC2015,SC2012 net/nettune/files/nettune-status
+          # rc.common sources the init script; splitting and the state file are on purpose
+          shellcheck -s dash -e SC1090,SC1091,SC2013,SC2034,SC2046,SC2086 net/nettune/files/nettune.init
+          shellcheck -s dash net/nettune/files/nettune.hotplug-net net/nettune/files/nettune.hotplug-iface
       - name: JSON
         run: |
           for f in $(find . -name '*.json' -not -path './.git/*'); do
