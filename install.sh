@@ -13,7 +13,7 @@ SRC="$N/nettune.config /etc/config/nettune
 $N/lib.sh /usr/share/nettune/lib.sh
 $N/nettune.init /etc/init.d/nettune
 $N/nettune.hotplug-net /etc/hotplug.d/net/99-nettune
-$N/nettune.hotplug-iface /etc/hotplug.d/iface/99-nettune
+$N/nettune.hotplug-iface /etc/hotplug.d/iface/10-nettune
 $N/nettune-status /usr/sbin/nettune-status
 $N/nettune.keep /lib/upgrade/keep.d/nettune
 $L/root/usr/libexec/rpcd/luci.nettune /usr/libexec/rpcd/luci.nettune
@@ -28,6 +28,7 @@ EXTRA="/etc/rc.d/S99nettune /etc/nettune.state"
 # r6s-tune, the name before 2.0.0, and nettune files dropped since
 OLDINIT=/etc/init.d/r6s-tune
 OLD="/usr/libexec/nettune-call
+/etc/hotplug.d/iface/99-nettune
 /www/luci-static/resources/view/nettune/software.js
 /www/luci-static/resources/view/nettune/advanced.js
 $OLDINIT /usr/sbin/r6s-status /usr/libexec/r6s-tune-call /usr/share/r6s-tune/version
