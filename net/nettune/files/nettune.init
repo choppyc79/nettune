@@ -136,6 +136,24 @@ link_back() {
 	net=1
 }
 
+# $1=port $2=speed in Mb/s ('-' = every speed it supports): set what the PHY advertises with
+# ethtool where netifd's setting has not reached it (seen on r8169), only if it differs, as
+# this re-negotiates the link
+link_adv() {
+	[ -n "$ETHTOOL" ] || return 0
+	if [ "$2" = - ]; then
+		# netlink ethtool keeps the advertised modes on a bare "autoneg on", so name every
+		# supported one; the ioctl build rejects names, and there "autoneg on" re-advertises all
+		"$ETHTOOL" -s "$1" autoneg on advertise $("$ETHTOOL" "$1" 2>/dev/null |
+			sed -n '/Supported link modes/,/Supported pause/p' | grep -o '[0-9]*base[^ ]*' | sed 's/$/ on/') ||
+			"$ETHTOOL" -s "$1" autoneg on
+	else
+		[ "$("$ETHTOOL" "$1" 2>/dev/null | sed -n '/Advertised link modes/,/Advertised pause/p' |
+			grep -o '[0-9]*base' | sort -u)" = "${2}base" ] ||
+			"$ETHTOOL" -s "$1" speed "$2" duplex full autoneg on
+	fi >/dev/null 2>&1
+}
+
 # changed device sections: netifd re-reads them and renegotiates those links
 net_apply() {
 	[ -n "$net" ] || return 0
@@ -205,7 +223,7 @@ load_config() {
 start_service() {
 	local governor steering rps rps_cpus xps xps_cpus rfs_flows packet_steering
 	local irq irq_pin irq_pin_cpus eee pause gro nic_ports link_speed
-	local f d dev drv nq ncpu hw m i v rpsmask xpslist irqlist pinned ib net rss=0 c=0 n=0 k=0
+	local f d dev drv nq ncpu hw m i v rpsmask xpslist irqlist pinned ib net adv rss=0 c=0 n=0 k=0
 
 	# one run at a time: boot, LuCI and the hotplug script can all ask for one
 	procd_lock
@@ -236,12 +254,16 @@ start_service() {
 		case " ${nic_ports:-$dev} " in *" $dev "*) v=$link_speed ;; esac
 		if [ "$v" != keep ]; then
 			link_set "$dev" "$v"
+			adv="$adv $dev=$v"
 		elif grep -q "^#link $dev " "$STATE"; then
-			link_back $(sed -n "s/^#link \($dev .*\)/\1/p" "$STATE")
+			set -- $(sed -n "s/^#link \($dev .*\)/\1/p" "$STATE")
+			link_back "$@"
+			adv="$adv $dev=$3"
 			sed -i "/^#link $dev /d" "$STATE"
 		fi
 	done
 	net_apply
+	for v in $adv; do link_adv "${v%%=*}" "${v#*=}"; done
 
 	# truncated, never removed: the hotplug scripts go by whether it exists
 	irq_reset
@@ -328,15 +350,16 @@ reload_service() {
 	start
 }
 
-# called by the iface hotplug script at the first ifup, and later by rc.d at S99: whichever
-# gets there first applies, the other only re-applies
+# called by the iface hotplug script when lan comes up, and later by rc.d at S99: whichever
+# gets there first applies; S99 is only the fall-back, so it does nothing once applied
 boot() {
 	procd_lock
-	if [ -f "$LIVE" ]; then reload; else start; fi
+	[ -f "$LIVE" ] && return 0
+	start
 }
 
 stop_service() {
-	local f dev v ps_uci ps_boot irq_uci irq_boot gov m_gov m_ps m_irq net r=
+	local f dev v ps_uci ps_boot irq_uci irq_boot gov m_gov m_ps m_irq net adv r=
 
 	irq_reset
 	rm -f "$LIVE"
@@ -381,9 +404,12 @@ stop_service() {
 	grep -q '^#nic ' "$STATE" && r="$r nic-features"
 	# not a pipe: net must reach net_apply
 	for dev in $(sed -n 's/^#link \([^ ]*\) .*/\1/p' "$STATE"); do
-		link_back $(sed -n "s/^#link \($dev .*\)/\1/p" "$STATE")
+		set -- $(sed -n "s/^#link \($dev .*\)/\1/p" "$STATE")
+		link_back "$@"
+		adv="$adv $dev=$3"
 	done
 	net_apply
+	for v in $adv; do link_adv "${v%%=*}" "${v#*=}"; done
 	[ -n "$net" ] && r="$r link-speed"
 
 	rm -f "$STATE"

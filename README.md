@@ -87,7 +87,7 @@ Restore only lasts past a reboot if start at boot is disabled as well.
 
 **Tuning** edits `/etc/config/nettune`. Save & Apply re-applies straight away while the tuning is applied; otherwise the settings are used at the next Apply or boot.
 
-At boot, with start at boot enabled, the tuning is applied as soon as the first network interface comes up (`/etc/hotplug.d/iface/99-nettune`) rather than when the rc.d queue reaches `S99nettune`, which on some builds is a minute or more later. Restore turns that off until the next boot.
+At boot, with start at boot enabled, the tuning is applied as soon as the `lan` interface comes up (`/etc/hotplug.d/iface/99-nettune`): `br-lan`, or its single port on routers without a bridge, or the first interface up where there is no `lan`. `S99nettune`, which on some builds is a minute or more later, is only the fall-back: it applies if the hotplug script has not, and otherwise does nothing. Restore turns that off until the next boot.
 
 While the tuning is applied it is also re-applied whenever a network device appears (`/etc/hotplug.d/net/99-nettune`). That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events: the rockchip target's `40-net-smp-affinity` re-sets the interrupt CPUs of the ports every time, for example when `pppoe-wan` or an `ifb` device is created after boot.
 
@@ -99,7 +99,7 @@ While the tuning is applied it is also re-applied whenever a network device appe
 | `ethtool` | The Port features tab. |
 | `luci-app-irqbalance` | A LuCI page for irqbalance's own settings. |
 
-Syslog (`logread -e nettune`) gets one line per port and one summary line on `start`, one `re-applied` line on Save & Apply, a hotplug re-apply or a boot that finds it already applied, one line on `stop`, and one line when nettune is installed, updated or removed.
+Syslog (`logread -e nettune`) gets one line per port and one summary line on `start`, one `re-applied` line on Save & Apply or a hotplug re-apply, one line on `stop`, and one line when nettune is installed, updated or removed.
 
 ## Updating
 
@@ -182,7 +182,7 @@ net/nettune/                                package nettune (service)
   Makefile
   files/nettune.config                      /etc/config/nettune, settings
   files/nettune.init                        /etc/init.d/nettune, procd, reloads on config change
-  files/nettune.hotplug-iface               /etc/hotplug.d/iface/99-nettune, applies at the first ifup after boot
+  files/nettune.hotplug-iface               /etc/hotplug.d/iface/99-nettune, applies when lan comes up after boot
   files/nettune.hotplug-net                 /etc/hotplug.d/net/99-nettune, re-applies when a network device appears
   files/nettune-status                      /usr/sbin/nettune-status, text status
   files/lib.sh                              /usr/share/nettune/lib.sh, ports, CPUs, interrupts, sysctls
