@@ -9,7 +9,7 @@ PKG_RELEASE:=1
 PKG_LICENSE:=GPL-2.0-only
 # the same version and release as nettune, so upgrading either one upgrades both
 # (recursive: VERSION is set by package.mk, included below)
-EXTRA_DEPENDS=nettune (=$(VERSION))
+LUCI_EXTRA_DEPENDS=nettune (=$(VERSION))
 
 include $(TOPDIR)/feeds/luci/luci.mk
 
