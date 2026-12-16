@@ -1,7 +1,7 @@
 #!/bin/sh
-# /etc/hotplug.d/iface/99-nettune - at boot, apply at the first ifup instead of waiting for the
-# rc.d queue to reach S99nettune. Only while nettune is enabled at boot and has neither been
+# /etc/hotplug.d/iface/99-nettune - at boot, apply when br-lan comes up instead of waiting for
+# the rc.d queue to reach S99nettune. Only while nettune is enabled at boot and has neither been
 # applied nor restored since the boot.
 
-[ "$ACTION" = ifup ] && [ ! -e /var/run/nettune.applied ] && [ ! -e /var/run/nettune.restored ] &&
-	/etc/init.d/nettune enabled && /etc/init.d/nettune boot
+[ "$ACTION" = ifup ] && [ "$DEVICE" = br-lan ] && [ ! -e /var/run/nettune.applied ] &&
+	[ ! -e /var/run/nettune.restored ] && /etc/init.d/nettune enabled && /etc/init.d/nettune boot
