@@ -325,7 +325,7 @@ start_service() {
 
 		# pin: each interrupt of the port to the next CPU in the list; its own affinity is
 		# recorded once (ports can share an interrupt) for irq_reset
-		pinned= nic=
+		pinned='' nic=''
 		[ "$irq" = pin ] && for i in $(nt_irqs "$dev"); do
 			[ -w "/proc/irq/$i/smp_affinity_list" ] || continue
 			v=$(nth "$k" $irqlist)
