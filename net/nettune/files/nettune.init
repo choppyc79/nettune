@@ -346,11 +346,12 @@ reload_service() {
 	start
 }
 
-# called by the iface hotplug script at the first ifup, and later by rc.d at S99: whichever
-# gets there first applies, the other only re-applies
+# called by the iface hotplug script when lan comes up, and later by rc.d at S99: whichever
+# gets there first applies; S99 is only the fall-back, so it does nothing once applied
 boot() {
 	procd_lock
-	if [ -f "$LIVE" ]; then reload; else start; fi
+	[ -f "$LIVE" ] && return 0
+	start
 }
 
 stop_service() {
