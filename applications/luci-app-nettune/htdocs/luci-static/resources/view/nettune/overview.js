@@ -2,6 +2,7 @@
 'require view';
 'require rpc';
 'require ui';
+'require dom';
 'require nettune.update as update';
 
 const callStatus = rpc.declare({ object: 'luci.nettune', method: 'status' });
@@ -85,6 +86,141 @@ function pane(id, title, body) {
 	return E('div', { 'data-tab': id, 'data-tab-title': title }, body);
 }
 
+// "00000000,000000ff" -> [ 0, ..., 7 ]
+function maskCpus(m) {
+	const h = (m || '').replace(/,/g, ''), out = [];
+
+	if (/^[0-9a-f]+$/i.test(h))
+		for (let i = 0; i < h.length; i++)
+			for (let b = 0; b < 4; b++)
+				if (parseInt(h[h.length - 1 - i], 16) >> b & 1)
+					out.push(i * 4 + b);
+
+	return out;
+}
+
+// "0-3,6" -> [ 0, 1, 2, 3, 6 ]
+function listCpus(l) {
+	const out = [];
+
+	(l || '').split(',').forEach(function(r) {
+		const m = r.match(/^(\d+)(?:-(\d+))?$/);
+
+		if (m)
+			for (let c = +m[1]; c <= +(m[2] || m[1]); c++)
+				out.push(c);
+	});
+
+	return out;
+}
+
+// [ 0, 1, 2, 3, 6 ] -> "0-3,6"; "-" when empty
+function fmtCpus(a) {
+	const r = [];
+
+	a.forEach((c, i) => (i && c == a[i - 1] + 1) ? r[r.length - 1][1] = c : r.push([ c, c ]));
+
+	return r.map(x => x[0] == x[1] ? x[0] : x[0] + (x[1] == x[0] + 1 ? ',' : '-') + x[1]).join(',') || '-';
+}
+
+// CPUs an IRQ is handled on: effective affinity, else the one it was set to
+const irqCpus = q => { const e = listCpus(q.eff); return e.length ? e : listCpus(q.aff); };
+
+const LINE = '1px solid rgba(128,128,128,.35)';
+const COL = [ '#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7' ];
+
+// IRQ number with its CPU in a box coloured by that CPU; * = set to more CPUs than it runs on
+function chip(q) {
+	const e = irqCpus(q), c = COL[(e[0] || 0) % COL.length];
+
+	return E('span', {
+		'title': _('IRQ %s: set to CPU %s, handled on CPU %s').format(q.n, q.aff, q.eff),
+		'style': 'display:inline-flex;align-items:center;gap:.35em;padding:.1em .45em .1em .15em;border:1px solid ' + c + ';border-radius:3px;font-family:monospace'
+	}, [
+		E('span', { 'style': 'background:' + c + ';color:#111;font-weight:bold;border-radius:2px;padding:0 .3em' }, [ fmtCpus(e) ]),
+		q.n + (fmtCpus(listCpus(q.aff)) != fmtCpus(e) ? '*' : '')
+	]);
+}
+
+function portHead(p) {
+	return E('h4', { 'style': 'display:flex;align-items:center;gap:.4em;flex-wrap:wrap' }, [
+		p.name, ' ',
+		badge(p.up, p.up ? _('up') : _('down')),
+		E('span', { 'style': 'font-weight:normal;font-size:.85em;opacity:.7' },
+			[ [ p.driver, p.speed > 0 ? p.speed + ' Mb/s' : '', _('%s RX / %s TX queues').format(val(p.q, 'rx'), val(p.q, 'tx')),
+				val(p.q, 'rss') == 'yes' ? 'RSS' : '' ].filter(x => x).join(' · ') ])
+	]);
+}
+
+// one port: queues (rx-N and tx-N on one row) and its IRQs as chips
+function portDetail(p) {
+	const n = Math.max(p.rx.length, p.tx.length), rows = [];
+
+	for (let i = 0; i < n; i++)
+		rows.push([ mono(String(i)), p.rx[i] ? mono(fmtCpus(p.rx[i].cpus)) : '', p.rx[i] ? p.rx[i].flow : '', p.tx[i] ? mono(fmtCpus(p.tx[i].cpus)) : '' ]);
+
+	return E('div', {}, [
+		portHead(p),
+		E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:1.5em;align-items:flex-start' }, [
+			E('div', { 'style': 'flex:1 1 22em;min-width:0' }, table([ _('Queue'), _('RPS CPUs'), _('Flows'), _('XPS CPUs') ], rows)),
+			E('div', { 'style': 'flex:1 1 26em;min-width:0' }, [
+				E('div', { 'style': 'font-size:.8em;opacity:.7;margin-bottom:.4em' }, _('IRQs (%d)').format(p.irq.length)),
+				E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.35em' }, p.irq.length ? p.irq.map(chip) : [ E('em', _('None found')) ])
+			])
+		])
+	]);
+}
+
+// ports x CPUs: IRQs handled on each CPU (shaded by count), R/X when in an RPS/XPS mask; click a port for its detail
+function portsPane(ports, cpus) {
+	const detail = E('div', { 'style': 'margin-top:1em' });
+	const cell = 'padding:.4em .6em;border-bottom:' + LINE;
+	const rows = ports.map(function(p, i) {
+		const rps = [].concat.apply([], p.rx.map(q => q.cpus)), xps = [].concat.apply([], p.tx.map(q => q.cpus));
+		const irq = [].concat.apply([], p.irq.map(irqCpus));
+
+		return E('tr', {}, [
+			E('th', { 'scope': 'row', 'style': cell + ';text-align:left;font-weight:normal;white-space:nowrap' }, [
+				E('a', { 'href': '#', 'style': 'font-weight:bold', 'click': ev => { ev.preventDefault(); select(i); } }, [ p.name ]), ' ',
+				badge(p.up, p.up ? _('up') : _('down')),
+				E('div', { 'style': 'font-size:.8em;opacity:.7' }, [ [ p.driver, p.speed > 0 ? p.speed + ' Mb/s' : '' ].filter(x => x).join(' · ') ])
+			])
+		].concat(cpus.map(function(c) {
+			const n = irq.filter(x => x == c).length;
+
+			return E('td', { 'style': cell + ';border-left:' + LINE + ';text-align:center' + (n ? ';background:rgba(66,139,202,' + Math.min(.15 + n * .12, .6) + ')' : '') }, [
+				E('div', { 'style': 'font-weight:bold' + (n ? '' : ';opacity:.4') }, [ n ? String(n) : '·' ]),
+				E('div', { 'style': 'font-size:.75em;font-family:monospace;opacity:.8' }, [ (rps.indexOf(c) > -1 ? 'R' : '') + (xps.indexOf(c) > -1 ? ' X' : '') ])
+			]);
+		}), E('td', { 'style': cell + ';border-left:' + LINE + ';text-align:center' }, [ String(p.irq.length) ])));
+	});
+
+	function select(i) {
+		rows.forEach((r, j) => r.style.background = j == i ? 'rgba(128,128,128,.15)' : '');
+		dom.content(detail, portDetail(ports[i]));
+	}
+
+	if (!ports.length)
+		return E('em', _('No ports found.'));
+
+	select(0);
+
+	return E('div', {}, [
+		E('div', { 'style': 'overflow-x:auto' }, E('table', { 'style': 'width:100%;border-collapse:collapse;border:' + LINE }, [
+			E('tr', {}, [ E('th', { 'style': cell + ';text-align:left' }, _('Port')) ]
+				.concat(cpus.map(c => E('th', { 'style': cell + ';border-left:' + LINE + ';text-align:center' }, 'CPU' + c)),
+					E('th', { 'style': cell + ';border-left:' + LINE + ';text-align:center' }, _('IRQs'))))
+		].concat(rows))),
+		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-top:.4em;display:flex;flex-wrap:wrap;gap:1.2em' }, [
+			E('span', _('Number: IRQs handled on that CPU (darker = more)')),
+			E('span', _('R: in an RPS mask')),
+			E('span', _('X: in an XPS mask')),
+			E('span', _('*: IRQ set to more CPUs than it runs on'))
+		]),
+		detail
+	]);
+}
+
 // one LuCI tab per area of nettune-status
 function tabs(text) {
 	const s = sections(text);
@@ -100,17 +236,20 @@ function tabs(text) {
 		const p = ports[ports.length - 1];
 
 		if (m)
-			ports.push({ name: m[1], driver: m[2], up: m[3] == 'up', speed: m[4], q: m[5], rows: [] });
+			ports.push({ name: m[1], driver: m[2], up: m[3] == 'up', speed: m[4], q: m[5], rx: [], tx: [], irq: [] });
 		else if (p) {
 			const r = split(l);
 
-			p.rows.push(r[0].indexOf('irq ') == 0
-				? [ mono(r[0].slice(4)), 'IRQ', mono(val(r[1], 'cpus')), _('effective %s').format(val(r[1], 'eff')) ]
-				: r[0].indexOf('rx-') == 0
-					? [ mono(r[0]), 'RPS', mono(val(r[1], 'rps')), _('%s flows').format(val(r[1], 'flow')) ]
-					: [ mono(r[0]), 'XPS', mono(val(r[1], 'xps')), '' ]);
+			if (r[0].indexOf('irq ') == 0)
+				p.irq.push({ n: r[0].slice(4), aff: val(r[1], 'cpus'), eff: val(r[1], 'eff') });
+			else if (r[0].indexOf('rx-') == 0)
+				p.rx.push({ cpus: maskCpus(val(r[1], 'rps')), flow: val(r[1], 'flow') });
+			else
+				p.tx.push({ cpus: maskCpus(val(r[1], 'xps')) });
 		}
 	});
+
+	const cpus = (s.CPU || []).map(l => (l.match(/^cpu(\d+)/) || [])[1]).filter(x => x != null).map(Number);
 
 	const root = E('div', {}, E('div', {}, [
 		pane('sys', _('Router & services'), [
@@ -118,16 +257,7 @@ function tabs(text) {
 			table([ _('Service'), _('State') ], (s.Services || []).map(l => { const r = split(l); return [ r[0], states(r[1]) ]; }))
 		]),
 		pane('cpu', _('CPU cores'), table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max') ], cpu)),
-		pane('ports', _('Port queues & IRQs'), ports.map(p => E('div', {}, [
-			E('h4', { 'style': 'display:flex;align-items:center;gap:.4em;flex-wrap:wrap' }, [
-				p.name, ' ',
-				badge(p.up, p.up ? _('up') : _('down')),
-				E('span', { 'style': 'font-weight:normal;font-size:.85em;opacity:.7' },
-					[ [ p.driver, p.speed > 0 ? p.speed + ' Mb/s' : '', _('%s RX / %s TX queues').format(val(p.q, 'rx'), val(p.q, 'tx')),
-						val(p.q, 'rss') == 'yes' ? 'RSS' : '' ].filter(x => x).join(' · ') ])
-			]),
-			table([ _('Queue / IRQ'), _('Type'), _('CPUs'), _('Detail') ], p.rows)
-		]))),
+		pane('ports', _('Port queues & IRQs'), portsPane(ports, cpus)),
 		pane('set', _('Config & kernel limits'), [
 			table([ _('Option'), _('Value') ], (s.Settings || []).map(l => {
 				const m = l.match(/^([^=]+)='?(.*?)'?$/);
