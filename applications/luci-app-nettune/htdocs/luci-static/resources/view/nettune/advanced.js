@@ -8,6 +8,7 @@
 
 const callUpdate = rpc.declare({ object: 'luci.nettune', method: 'update' });
 const callUpdateStatus = rpc.declare({ object: 'luci.nettune', method: 'update_status' });
+const callLog = rpc.declare({ object: 'luci.nettune', method: 'log', expect: { text: '' } });
 const ro = !L.hasViewPermission() || null;
 
 const VIA = { apk: _('apk package'), opkg: _('opkg package'), script: _('install.sh') };
@@ -21,7 +22,7 @@ function row(k, v) {
 
 return view.extend({
 	load() {
-		return Promise.all([ update.check(), L.resolveDefault(callUpdateStatus(), {}) ]);
+		return Promise.all([ update.check(), L.resolveDefault(callUpdateStatus(), {}), L.resolveDefault(callLog(), '') ]);
 	},
 
 	// version table and buttons, redrawn after Check now and while an update runs
@@ -50,9 +51,21 @@ return view.extend({
 					'href': 'https://github.com/choppyc79/nettune/commits/main',
 					'target': '_blank', 'rel': 'noreferrer'
 				}, _('Changes'))
-			]),
-			st.log ? E('pre', { 'style': 'margin-top:1em;max-height:20em;overflow:auto;white-space:pre-wrap' }, [ st.log ]) : ''
+			])
 		]);
+	},
+
+	// nettune lines of the system log, as on Status > System Log; stays at the end unless scrolled up
+	showLog(text) {
+		const t = this.log, end = t.scrollTop + t.clientHeight >= t.scrollHeight - 5;
+
+		t.value = text || _('No nettune lines in the system log yet.');
+		if (end)
+			t.scrollTop = t.scrollHeight;
+	},
+
+	refreshLog() {
+		return L.resolveDefault(callLog(), '').then(text => this.showLog(text));
 	},
 
 	redraw() {
@@ -87,6 +100,7 @@ return view.extend({
 
 			this.st = st;
 			this.redraw();
+			this.refreshLog();
 
 			if (st.running)
 				return;
@@ -100,7 +114,7 @@ return view.extend({
 					E('a', { 'href': '#', 'click': () => location.reload() }, _('Reload the page'))
 				]), 'info');
 			else
-				ui.addNotification(null, E('p', _('Update failed, see the output below.')), 'error');
+				ui.addNotification(null, E('p', _('Update failed, see the log below.')), 'error');
 		});
 
 		this.redraw();
@@ -111,6 +125,13 @@ return view.extend({
 		this.u = data[0];
 		this.st = data[1];
 		this.node = E('div', {}, this.draw());
+		this.log = E('textarea', {
+			'class': 'cbi-input-textarea', 'readonly': 'readonly', 'wrap': 'off', 'rows': 20,
+			'style': 'width:100%;margin-top:1em;font-size:12px;font-family:monospace'
+		});
+		this.showLog(data[2]);
+		this.log.scrollTop = this.log.scrollHeight;
+		poll.add(() => this.refreshLog(), 5);
 
 		if (this.st.running)
 			this.watch();
@@ -124,8 +145,13 @@ return view.extend({
 
 		return m.render().then(node => E([], [
 			E('h2', _('Advanced')),
-			E('div', { 'class': 'cbi-map-descr' }, _('Version and updates for nettune and its LuCI app.')),
+			E('div', { 'class': 'cbi-map-descr' }, _('Version, updates and log for nettune and its LuCI app.')),
 			E('div', { 'class': 'cbi-section' }, [ E('h3', _('Version')), this.node ]),
+			E('div', { 'class': 'cbi-section' }, [
+				E('h3', _('Log')),
+				E('div', { 'class': 'cbi-section-descr' }, _('nettune lines of the system log (logread -e nettune): apply, restore, reloads with what triggered them, and updates. Refreshed every 5 seconds.')),
+				this.log
+			]),
 			node
 		]));
 	}

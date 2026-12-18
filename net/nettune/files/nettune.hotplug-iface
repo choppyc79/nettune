@@ -8,7 +8,7 @@
 
 [ "$ACTION" = ifup ] || exit 0
 if [ -e /var/run/nettune.applied ]; then
-	[ "$INTERFACE" = loopback ] || /etc/init.d/nettune reload
+	[ "$INTERFACE" = loopback ] || NT_WHY="hotplug: ifup $INTERFACE" /etc/init.d/nettune reload
 elif [ ! -e /var/run/nettune.restored ] && { [ "$INTERFACE" = lan ] || ! uci -q get network.lan >/dev/null; }; then
-	/etc/init.d/nettune enabled && /etc/init.d/nettune boot
+	/etc/init.d/nettune enabled && NT_WHY="hotplug: ifup $INTERFACE" /etc/init.d/nettune boot
 fi

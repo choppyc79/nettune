@@ -2,6 +2,7 @@
 # /usr/libexec/rpcd/luci.nettune - ubus object luci.nettune for luci-app-nettune
 #   status  tuning state, CPUs and ports as JSON
 #   report  text of /usr/sbin/nettune-status
+#   log     the last 200 nettune lines of the system log
 #   check   installed version against the one on GitHub main
 #   update  upgrade nettune and luci-app-nettune in the background, the way they were installed
 #   update_status  whether that is still running, and its output
@@ -105,6 +106,10 @@ report() {
 	json_add_string text "$(/usr/sbin/nettune-status 2>&1)"
 }
 
+log() {
+	json_add_string text "$(logread 2>/dev/null | grep -E '[0-9]{4} [a-z]+\.[a-z]+ nettune(\[[0-9]+\])?: ' | tail -n 200)"
+}
+
 # how nettune got here: apk or opkg package, else install.sh
 via() {
 	if grep -qsx 'P:nettune' /lib/apk/db/installed; then echo apk
@@ -117,11 +122,11 @@ running() { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
 
 # both packages in one go, as luci-app-nettune needs the same nettune version; lists are
 # refreshed first, under LuCI's package lock (install.sh takes that lock itself).
-# The last line says how it went: "done ..." or "failed ..."
+# Every line goes to the system log too. The last line says how it went: "done ..." or "failed ..."
 upgrade() {
 	local m new
 	m=$(via)
-	echo "nettune $cur, updating with $m"
+	echo "update from LuCI: $cur, with $m"
 	case "$m" in
 		apk)  { flock 9; apk update; apk add -u nettune luci-app-nettune; } 9>/tmp/ipkg.lock ;;
 		opkg) { flock 9; opkg update; opkg upgrade nettune luci-app-nettune; } 9>/tmp/ipkg.lock ;;
@@ -130,12 +135,9 @@ upgrade() {
 	esac
 	new=$(r "$VER")
 	if [ "$new" = "$cur" ]; then
-		logger -t nettune "update from LuCI failed, still $cur"
 		[ "$m" = script ] || echo "The package feed may not have the new version yet, try again in a few minutes."
 		echo "failed: still $cur"
 	else
-		# install.sh logs its own line
-		[ "$m" = script ] || logger -t nettune "updated $cur -> $new"
 		echo "done: $cur -> $new"
 	fi
 }
@@ -145,7 +147,7 @@ update() {
 		json_add_string error "An update is already running"
 		return
 	fi
-	( upgrade; rm -f "$PID" ) </dev/null >"$LOG" 2>&1 &
+	( upgrade 2>&1 | tee "$LOG" | logger -t nettune; rm -f "$PID" ) </dev/null >/dev/null 2>&1 &
 	echo $! >"$PID"
 	json_add_boolean started 1
 }
@@ -176,7 +178,10 @@ service() {
 	json_get_var action action
 	json_init
 	case "$action" in
-		start|stop|enable|disable) "$INIT" "$action" >/dev/null 2>&1; json_add_int code $? ;;
+		start|stop) NT_WHY=LuCI "$INIT" "$action" >/dev/null 2>&1; json_add_int code $? ;;
+		enable|disable)
+			"$INIT" "$action" >/dev/null 2>&1; json_add_int code $?
+			logger -t nettune "start at boot ${action}d (LuCI)" ;;
 		*) json_add_string error "unknown action" ;;
 	esac
 }
@@ -184,10 +189,10 @@ service() {
 cur=$(r "$VER")
 
 case "$1" in
-	list) echo '{ "status": {}, "report": {}, "check": {}, "update": {}, "update_status": {}, "service": { "action": "str" } }' ;;
+	list) echo '{ "status": {}, "report": {}, "check": {}, "update": {}, "update_status": {}, "log": {}, "service": { "action": "str" } }' ;;
 	call)
 		case "$2" in
-			status|report|check|update|update_status) json_init; "$2"; json_dump ;;
+			status|report|log|check|update|update_status) json_init; "$2"; json_dump ;;
 			service) service; json_dump ;;
 		esac
 		;;

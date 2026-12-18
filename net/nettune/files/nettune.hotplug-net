@@ -8,4 +8,4 @@
 d=/sys/class/net/$INTERFACE
 { [ -e "$d/device/driver" ] && ! grep -qs '^DEVTYPE=' "$d/uevent"; } ||
 	[ "$(uci -q get nettune.main.irq)" = pin ] || exit 0
-/etc/init.d/nettune reload
+NT_WHY="hotplug: $INTERFACE added" /etc/init.d/nettune reload
