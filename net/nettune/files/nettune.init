@@ -368,7 +368,7 @@ start_service() {
 		svc irqbalance "$ib"
 	}
 
-	logger -t nettune "${quiet:-started}: version=$(cat /usr/share/nettune/version 2>/dev/null) ports=$n governor=$governor steering=$steering rps=$rpsmask" \
+	logger -t nettune "${quiet:-started${NT_WHY:+ ($NT_WHY)}}: version=$(cat /usr/share/nettune/version 2>/dev/null) ports=$n governor=$governor steering=$steering rps=$rpsmask" \
 		"rfs=$c irq=$irq packet_steering=$packet_steering link_speed=$link_speed"
 }
 
@@ -377,9 +377,9 @@ service_triggers() {
 	procd_add_reload_trigger nettune
 }
 
-# the same as start with one log line: Save & Apply, and 99-nettune when a network device appears
+# the same as start with one log line: Save & Apply, and the hotplug scripts (they set NT_WHY)
 reload_service() {
-	quiet=re-applied
+	quiet="re-applied (${NT_WHY:-config changed})"
 	start
 }
 
@@ -415,7 +415,7 @@ stop_service() {
 	echo 0 >/proc/sys/net/core/rps_sock_flow_entries
 
 	[ -f "$STATE" ] || {
-		logger -t nettune "stopped: queues reset, no $STATE to restore from"
+		logger -t nettune "stopped${NT_WHY:+ ($NT_WHY)}: queues reset, no $STATE to restore from"
 		return 0
 	}
 
@@ -458,5 +458,5 @@ stop_service() {
 	[ -n "$net" ] && r="$r link-speed"
 
 	rm -f "$STATE"
-	logger -t nettune "stopped: queues reset, restored${r:- nothing else}"
+	logger -t nettune "stopped${NT_WHY:+ ($NT_WHY)}: queues reset, restored${r:- nothing else}"
 }
