@@ -127,6 +127,16 @@ function fmtCpus(a) {
 const irqCpus = q => { const e = listCpus(q.eff); return e.length ? e : listCpus(q.aff); };
 
 const LINE = '1px solid rgba(128,128,128,.35)';
+// position:static: the theme makes table headers sticky, which slides them over the first row
+const CELL = 'padding:.4em .6em;border-bottom:' + LINE + ';position:static;vertical-align:middle';
+
+// plain table, not LuCI's .table: that one turns narrow tables into stacked cards
+function grid(head, rows) {
+	return E('div', { 'style': 'overflow-x:auto' }, E('table', { 'style': 'width:100%;border-collapse:collapse;border:' + LINE }, [
+		E('thead', {}, E('tr', {}, head)),
+		E('tbody', {}, rows)
+	]));
+}
 const COL = [ '#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7' ];
 
 // IRQ number with its CPU in a box coloured by that CPU; * = set to more CPUs than it runs on
@@ -157,12 +167,13 @@ function portDetail(p) {
 	const n = Math.max(p.rx.length, p.tx.length), rows = [];
 
 	for (let i = 0; i < n; i++)
-		rows.push([ mono(String(i)), p.rx[i] ? mono(fmtCpus(p.rx[i].cpus)) : '', p.rx[i] ? p.rx[i].flow : '', p.tx[i] ? mono(fmtCpus(p.tx[i].cpus)) : '' ]);
+		rows.push(E('tr', {}, [ mono(String(i)), p.rx[i] ? mono(fmtCpus(p.rx[i].cpus)) : '', p.rx[i] ? p.rx[i].flow : '', p.tx[i] ? mono(fmtCpus(p.tx[i].cpus)) : '' ]
+			.map(c => E('td', { 'style': CELL }, [ c ]))));
 
 	return E('div', {}, [
 		portHead(p),
 		E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:1.5em;align-items:flex-start' }, [
-			E('div', { 'style': 'flex:1 1 22em;min-width:0' }, table([ _('Queue'), _('RPS CPUs'), _('Flows'), _('XPS CPUs') ], rows)),
+			E('div', { 'style': 'flex:1 1 22em;min-width:0' }, grid([ _('Queue'), _('RPS CPUs'), _('Flows'), _('XPS CPUs') ].map(t => E('th', { 'style': CELL + ';text-align:left' }, t)), rows)),
 			E('div', { 'style': 'flex:1 1 26em;min-width:0' }, [
 				E('div', { 'style': 'font-size:.8em;opacity:.7;margin-bottom:.4em' }, _('IRQs (%d)').format(p.irq.length)),
 				E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.35em' }, p.irq.length ? p.irq.map(chip) : [ E('em', _('None found')) ])
@@ -174,13 +185,12 @@ function portDetail(p) {
 // ports x CPUs: IRQs handled on each CPU (shaded by count), R/X when in an RPS/XPS mask; click a port for its detail
 function portsPane(ports, cpus) {
 	const detail = E('div', { 'style': 'margin-top:1em' });
-	const cell = 'padding:.4em .6em;border-bottom:' + LINE;
 	const rows = ports.map(function(p, i) {
 		const rps = [].concat.apply([], p.rx.map(q => q.cpus)), xps = [].concat.apply([], p.tx.map(q => q.cpus));
 		const irq = [].concat.apply([], p.irq.map(irqCpus));
 
 		return E('tr', {}, [
-			E('th', { 'scope': 'row', 'style': cell + ';text-align:left;font-weight:normal;white-space:nowrap' }, [
+			E('th', { 'scope': 'row', 'style': CELL + ';text-align:left;font-weight:normal;white-space:nowrap' }, [
 				E('a', { 'href': '#', 'style': 'font-weight:bold', 'click': ev => { ev.preventDefault(); select(i); } }, [ p.name ]), ' ',
 				badge(p.up, p.up ? _('up') : _('down')),
 				E('div', { 'style': 'font-size:.8em;opacity:.7' }, [ [ p.driver, p.speed > 0 ? p.speed + ' Mb/s' : '' ].filter(x => x).join(' · ') ])
@@ -188,11 +198,11 @@ function portsPane(ports, cpus) {
 		].concat(cpus.map(function(c) {
 			const n = irq.filter(x => x == c).length;
 
-			return E('td', { 'style': cell + ';border-left:' + LINE + ';text-align:center' + (n ? ';background:rgba(66,139,202,' + Math.min(.15 + n * .12, .6) + ')' : '') }, [
+			return E('td', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' + (n ? ';background:rgba(66,139,202,' + Math.min(.15 + n * .12, .6) + ')' : '') }, [
 				E('div', { 'style': 'font-weight:bold' + (n ? '' : ';opacity:.4') }, [ n ? String(n) : '·' ]),
 				E('div', { 'style': 'font-size:.75em;font-family:monospace;opacity:.8' }, [ (rps.indexOf(c) > -1 ? 'R' : '') + (xps.indexOf(c) > -1 ? ' X' : '') ])
 			]);
-		}), E('td', { 'style': cell + ';border-left:' + LINE + ';text-align:center' }, [ String(p.irq.length) ])));
+		}), E('td', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' }, [ String(p.irq.length) ])));
 	});
 
 	function select(i) {
@@ -206,11 +216,9 @@ function portsPane(ports, cpus) {
 	select(0);
 
 	return E('div', {}, [
-		E('div', { 'style': 'overflow-x:auto' }, E('table', { 'style': 'width:100%;border-collapse:collapse;border:' + LINE }, [
-			E('tr', {}, [ E('th', { 'style': cell + ';text-align:left' }, _('Port')) ]
-				.concat(cpus.map(c => E('th', { 'style': cell + ';border-left:' + LINE + ';text-align:center' }, 'CPU' + c)),
-					E('th', { 'style': cell + ';border-left:' + LINE + ';text-align:center' }, _('IRQs'))))
-		].concat(rows))),
+		grid([ E('th', { 'style': CELL + ';text-align:left' }, _('Port')) ]
+			.concat(cpus.map(c => E('th', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' }, 'CPU' + c)),
+				E('th', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' }, _('IRQs'))), rows),
 		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-top:.4em;display:flex;flex-wrap:wrap;gap:1.2em' }, [
 			E('span', _('Number: IRQs handled on that CPU (darker = more)')),
 			E('span', _('R: in an RPS mask')),
