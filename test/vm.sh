@@ -1,0 +1,61 @@
+#!/bin/sh
+# test/vm.sh [-k] <24.10|25.12> <pkgdir> - boot a fresh OpenWrt x86-64 in QEMU, install the
+# packages in pkgdir and check nettune applies. -k leaves the VM running (ssh -p 2222 root@127.0.0.1,
+# LuCI http://127.0.0.1:8080); stop it with: kill $(cat ~/.cache/nettune/vm.pid)
+# shellcheck source=test/common.sh
+. "$(dirname "$0")/common.sh"
+keep=; [ "$1" = -k ] && { keep=1; shift; }
+release "$1"
+pkgs=$2
+ls "$pkgs"/*."$FMT" >/dev/null 2>&1 || die "no .$FMT packages in '$pkgs'"
+for p in 2222 8080; do
+	ss -ltn | grep -q "[:.]$p " && die "port $p in use (a VM kept with -k?)"
+done
+
+run=$NT_CACHE/run pid=$NT_CACHE/vm.pid
+gz=$(fetch 'openwrt-.*-x86-64-generic-ext4-combined\.img\.gz') || exit 1
+rm -rf "$run" && mkdir -p "$run"
+# a fresh disk from the verified image every run; release images carry padding after the
+# gzip stream, so gunzip exits 2 for that
+gunzip -c "$gz" >"$run/disk.img" 2>/dev/null; [ $? -le 2 ] || die "cannot unpack $gz"
+
+if [ -w /dev/kvm ]; then acc='-accel kvm -cpu host'; else acc='-accel tcg -cpu max'; fi
+# eth0 = lan 192.168.1.1 (ssh + LuCI forwarded to localhost), eth1 = wan (QEMU NAT)
+# shellcheck disable=SC2086
+qemu-system-x86_64 $acc -smp 2 -m 256 -display none -monitor none -serial "file:$run/console.log" \
+	-drive "file=$run/disk.img,format=raw,if=virtio" \
+	-netdev user,id=lan,net=192.168.1.0/24,host=192.168.1.2,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22,hostfwd=tcp:127.0.0.1:8080-192.168.1.1:80 \
+	-device virtio-net-pci,netdev=lan -netdev user,id=wan -device virtio-net-pci,netdev=wan \
+	-daemonize -pidfile "$pid" || die "qemu failed to start"
+[ -n "$keep" ] || trap 'kill "$(cat "$pid")" 2>/dev/null; rm -f "$pid"' EXIT
+
+vm() { ssh -q -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+	-o ConnectTimeout=5 -o BatchMode=yes root@127.0.0.1 "$@"; }
+t=0
+until vm true 2>/dev/null; do
+	t=$((t + 5)); [ $t -ge 300 ] && die "no ssh after 300s, console: $run/console.log"
+	sleep 5
+done
+echo "booted $REL in ${t}s"
+
+vm 'rm -rf /tmp/p; mkdir /tmp/p'
+for f in "$pkgs"/*."$FMT"; do vm "cat >/tmp/p/${f##*/}" <"$f" || die "copy failed: $f"; done
+if [ "$FMT" = apk ]; then i='apk add --allow-untrusted /tmp/p/*.apk'; else i='opkg install /tmp/p/*.ipk'; fi
+vm "$i" >"$run/install.log" 2>&1 || { cat "$run/install.log"; die "install failed"; }
+
+n=0
+chk() { if vm "$2" >/dev/null 2>&1; then echo "ok   $1"; else echo "FAIL $1"; n=$((n + 1)); fi; }
+chk 'enabled at boot' '/etc/init.d/nettune enabled'
+vm '/etc/init.d/nettune restart; sleep 3'
+chk 'applied' '[ -f /var/run/nettune.applied ]'
+chk 'started logged' 'logread -e nettune | grep -q "nettune.*: started"'
+chk 'no errors logged' '! logread -e nettune | grep -iqE "error|fail"'
+for d in eth0 eth1; do
+	chk "rps on $d" "[ \"\$(tr -d 0, </sys/class/net/$d/queues/rx-0/rps_cpus)\" ]"
+done
+chk 'rpcd status' 'ubus call luci.nettune status | jsonfilter -e @ >/dev/null'
+c=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/cgi-bin/luci/)
+case "$c" in 200|403) echo "ok   luci http $c" ;; *) echo "FAIL luci http $c"; n=$((n + 1)) ;; esac
+[ $n = 0 ] || vm 'logread -e nettune' | tail -n 20
+echo "$REL: $n failed"
+exit $n
