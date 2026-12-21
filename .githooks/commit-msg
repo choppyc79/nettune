@@ -1,0 +1,5 @@
+#!/bin/sh
+# add the committer's sign-off, then check the message
+git interpret-trailers --in-place --if-exists doNothing \
+	--trailer "Signed-off-by: $(git var GIT_COMMITTER_IDENT | sed 's/>.*/>/')" "$1"
+exec sh "$(git rev-parse --show-toplevel)/test/msgcheck.sh" "$1"

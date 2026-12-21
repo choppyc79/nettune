@@ -1,0 +1,4 @@
+#!/bin/sh
+# lint before anything leaves this machine; base for the version check is main
+git fetch -q origin main 2>/dev/null
+exec sh "$(git rev-parse --show-toplevel)/test/lint.sh" origin/main
