@@ -34,4 +34,4 @@ Merge method unchanged; dev is fast-forwarded to main after each merge.
 - No rebase-merge switch, no per-port tests, no change to nettune itself.
 
 ## Limits
-- QEMU user networking gives single-queue NICs: hardware RSS / multi-queue IRQs are not exercised; that stays with the R6S and forum testers.
+- The VM uses emulated igb NICs (multi-queue, a queue per CPU), so RSS, XPS and both steering modes are exercised; real drivers (r8125, mt7530, ...) and boards stay with the R6S and forum testers.
