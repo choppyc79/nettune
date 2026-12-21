@@ -259,7 +259,7 @@ irq_back() {
 	local v
 	managed irq || return 0
 	v=$(st irq_uci)
-	[ -x /etc/init.d/irqbalance ] && [ -n "$v" ] && uci_put irqbalance.irqbalance.enabled "$v"
+	[ -x /etc/init.d/irqbalance ] && uci_put irqbalance.irqbalance.enabled "$v"
 	svc irqbalance "$(st irq_boot)"
 	r="$r irqbalance"
 }
@@ -323,7 +323,7 @@ start_service() {
 	if [ "$governor" = keep ]; then
 		gov_back
 	elif [ ! -w "$f/scaling_governor" ]; then
-		governor=-
+		governor=none
 	elif grep -qw "$governor" "$f/scaling_available_governors" 2>/dev/null; then
 		manage gov
 		governors "$governor"
@@ -453,6 +453,8 @@ service_triggers() {
 reload_service() {
 	# Save & Apply that changed nothing tuning uses (e.g. only the update check)
 	[ -n "$NT_WHY" ] || [ "$(conf)" != "$(cat "$CONF" 2>/dev/null)" ] || return 0
+	# a hotplug re-apply queued behind a Restore must not undo it
+	[ -n "$NT_WHY" ] && [ -e "$OFF" ] && return 0
 	quiet="re-applied (${NT_WHY:-config changed})"
 	start
 }
