@@ -208,7 +208,32 @@ applications/luci-app-nettune/              package luci-app-nettune (LuCI app)
   root/usr/share/luci/menu.d/luci-app-nettune.json
   root/usr/share/rpcd/acl.d/luci-app-nettune.json
 keys/                                       public signing keys of the package repository
+test/                                       lint, SDK build and QEMU install test, used locally and by CI
+.githooks/                                  commit-msg (sign-off, prefix) and pre-push (lint) hooks
 ```
+
+## Development
+
+On Ubuntu (WSL is fine), once per clone:
+
+```
+sh test/setup.sh                 # qemu, shellcheck, node, SDK tools; git hooks and identity
+```
+
+Then:
+
+```
+sh test/lint.sh                  # what the lint check runs; the pre-push hook runs it too
+sh test/build.sh 25.12           # build both packages with the 25.12 SDK (apk); 24.10 for ipk
+sh test/vm.sh 25.12 "$(sh test/build.sh 25.12)"   # boot OpenWrt in QEMU, install, check
+sh test/vm.sh -k 25.12 <dir>     # same, then leave it up: ssh -p 2222 root@127.0.0.1, LuCI http://127.0.0.1:8080
+```
+
+Downloads are cached in `~/.cache/nettune`. Without KVM (WSL on Windows 10) the VM runs emulated and boots in about a minute.
+
+Commit subjects start with the package or area (`nettune:`, `luci-app-nettune:`, `ci:`, `docs:`) and carry a `Signed-off-by` line; the commit-msg hook adds the sign-off.
+
+Flow: commit locally, push to `dev` (lint, build, VM test run), then open a pull request from `dev` to `main`. `lint`, `commits`, `build ipk`, `build apk`, `vmtest ipk` and `vmtest apk` must pass before it can merge, and only `main` publishes the package repository.
 
 ## Releasing
 
