@@ -21,7 +21,8 @@ fetch() {
 	local sums line f
 	mkdir -p "$NT_CACHE/dl" && sums=$NT_CACHE/dl/sha256sums-$REL
 	[ -s "$sums" ] || curl -sfL "$BASE/sha256sums" -o "$sums" || die "cannot fetch $BASE/sha256sums"
-	line=$(grep -E " \*$1\$" "$sums" | head -n1) && [ -n "$line" ] || die "$1 not in $REL sha256sums"
+	line=$(grep -E " \*$1\$" "$sums" | head -n1)
+	[ -n "$line" ] || die "$1 not in $REL sha256sums"
 	f=${line#* \*}
 	if ! (cd "$NT_CACHE/dl" && echo "$line" | sha256sum -c --status 2>/dev/null); then
 		echo "downloading $f" >&2
