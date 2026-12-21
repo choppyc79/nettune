@@ -21,7 +21,7 @@ sc -e SC1091,SC2015,SC2012 net/nettune/files/nettune-status
 # rc.common sources the init script; splitting and the state file are on purpose
 sc -e SC1090,SC1091,SC2013,SC2034,SC2046,SC2086 net/nettune/files/nettune.init
 sc net/nettune/files/nettune.hotplug-net net/nettune/files/nettune.hotplug-iface
-sc test/*.sh test/msgcheck.t .githooks/*
+sc -x test/*.sh test/msgcheck.t .githooks/*
 
 for f in $(git ls-files '*.json'); do
 	python3 -m json.tool "$f" /dev/null || die "JSON: $f"
