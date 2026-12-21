@@ -74,6 +74,22 @@ done
 chk 'rpcd status' 'ubus call luci.nettune status | jsonfilter -e @ >/dev/null'
 c=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/cgi-bin/luci/)
 case "$c" in 200|403) echo "ok   luci http $c" ;; *) echo "FAIL luci http $c"; n=$((n + 1)) ;; esac
+# Save & Apply ($1 = uci set arguments): how many re-applies it caused, waiting up to 10 s for one
+saved() {
+	vm "b=\$(logread -e nettune | grep -c 'config changed'); uci set $1; uci commit nettune; reload_config
+		for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; [ \$(logread -e nettune | grep -c 'config changed') -gt \$b ] && break; done
+		echo \$((\$(logread -e nettune | grep -c 'config changed') - b))"
+}
+# a change only LuCI reads re-applies nothing; "Do not change" puts OpenWrt's own setting back
+# (reload_config sends nothing on its first run, only records the configs to compare with later)
+vm 'reload_config; sleep 2'
+r=$(saved nettune.main.update_check=0)
+if [ "$r" = 0 ]; then echo "ok   update check alone: no re-apply"; else echo "FAIL update check alone: $r re-applies"; n=$((n + 1)); fi
+r=$(saved nettune.main.packet_steering=keep)
+if [ "$r" = 1 ]; then echo "ok   packet steering keep: re-applied"; else echo "FAIL packet steering keep: $r re-applies"; n=$((n + 1)); fi
+chk 'packet steering keep: OpenWrt setting back' '/etc/init.d/packet_steering enabled'
+vm 'NT_WHY=test /etc/init.d/nettune stop'
+chk 'restore' '[ ! -f /var/run/nettune.applied ] && [ ! -f /etc/nettune.state ] && logread -e nettune | tail -n 1 | grep -q "stopped (test)"'
 [ $n = 0 ] || vm 'logread -e nettune' | tail -n 20
 echo "$REL: $n failed"
 exit $n
