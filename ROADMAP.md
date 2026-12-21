@@ -2,9 +2,9 @@
 
 Ideas and known gaps not yet done. Most important first in each section.
 
-## Open question
+## Decided
 
-- **Automatic steering on ports with an RSS queue per CPU.** `steering=auto` leaves RPS off on a port whose hardware RSS already gives every CPU its own RX queue. Ports with fewer queues than CPUs (the R6S's 4-queue r8125 on 8 cores) keep RPS. Decide whether `auto` should always apply RPS instead.
+- **Automatic steering keeps leaving RPS off where hardware RSS has an RX queue per CPU**: the hardware already reaches every core there, and RPS would only add a hop to another CPU (as the kernel's scaling.rst says). Ports with fewer queues than CPUs keep RPS (the R6S's 4-queue r8125 on 8 cores), XPS is always set, and "On for every port" forces RPS everywhere.
 
 ## Features
 
