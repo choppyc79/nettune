@@ -233,9 +233,10 @@ function portsPane(ports, cpus) {
 function tabs(text) {
 	const s = sections(text);
 	const cpu = (s.CPU || []).map(function(l) {
-		const m = l.trim().match(/^cpu(\S+)\s+(\S+)\s+(\S+)\s+(\d+) MHz \(max (\S+)\)/);
+		const m = l.trim().match(/^cpu(\S+)\s+(\S+)\s+(\S+)\s+(\S+) MHz \(max (\S+)\)/);
+		const mhz = v => /^\d+$/.test(v) ? v + ' MHz' : '-';
 
-		return m ? [ 'CPU ' + m[1], m[2] == 'fast' ? _('Fast') : _('Efficiency'), m[3], m[4] + ' MHz', m[5] + ' MHz' ] : [ l.trim(), '', '', '', '' ];
+		return m ? [ _('CPU %s').format(m[1]), m[2] == 'fast' ? _('Fast') : _('Efficiency'), m[3], mhz(m[4]), mhz(m[5]) ] : [ l.trim(), '', '', '', '' ];
 	});
 	const ports = [];
 
@@ -291,7 +292,7 @@ return view.extend({
 	handleAction(action) {
 		return callService(action).then(function(r) {
 			if (!r || r.code !== 0)
-				throw new Error(r && r.error ? r.error : _('exit code %s').format(r ? r.code : '?'));
+				throw new Error(r && (r.error || r.output) ? (r.error || r.output) : _('exit code %s').format(r ? r.code : '?'));
 
 			window.location.reload();
 		}).catch(function(e) {
@@ -307,7 +308,19 @@ return view.extend({
 		}, text);
 	},
 
-	// tiles plus the apply/restore/boot buttons
+	// apply/restore/boot buttons; without a status only the ones that need none
+	buttons(st) {
+		return E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.4em;margin-top:1em' }, [
+			this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'),
+			this.button(_('Restore'), 'reset', 'stop'),
+			st.boot == null ? '' : st.boot
+				? this.button(_('Disable at boot'), 'negative', 'disable')
+				: this.button(_('Enable at boot'), 'positive', 'enable'),
+			this.button(_('Refresh'), 'action')
+		]);
+	},
+
+	// tiles plus the buttons
 	state(st) {
 		const flow = FLOW[st.flow] || FLOW.off;
 
@@ -321,14 +334,12 @@ return view.extend({
 				tile(_('Flow offloading'), flow[0])
 			]),
 			flow[1] ? E('div', { 'class': 'cbi-section-descr', 'style': 'margin-top:.5em' }, _('Flow offloading: %s').format(flow[1])) : '',
-			E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.4em;margin-top:1em' }, [
-				this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'),
-				this.button(_('Restore'), 'reset', 'stop'),
-				st.boot
-					? this.button(_('Disable at boot'), 'negative', 'disable')
-					: this.button(_('Enable at boot'), 'positive', 'enable'),
-				this.button(_('Refresh'), 'action')
-			])
+			// the usual SQM pitfall: shaping only sees what is not offloaded
+			st.sqm && st.flow != 'off' ? E('div', { 'class': 'alert-message warning', 'style': 'margin-top:.5em' },
+				st.flow == 'hardware'
+					? _('SQM is on with hardware flow offloading: offloaded flows bypass SQM, so it cannot shape them. Turn offloading off under Network > Firewall for SQM to work.')
+					: _('SQM is on with software flow offloading: offloaded flows skip part of the stack and can make SQM shape less accurately. If bufferbloat tests get worse, turn offloading off under Network > Firewall.')) : '',
+			this.buttons(st)
 		]);
 	},
 
@@ -340,7 +351,10 @@ return view.extend({
 			E('h2', 'nettune'),
 			E('div', { 'class': 'cbi-map-descr' },
 				_('Spreads packet and interrupt load over the CPU cores. Apply uses the Tuning tab. Restore undoes it; disable at boot too to keep it off.')),
-			data[0].cpus ? this.state(data[0]) : E('div', { 'class': 'alert-message warning' }, _('Could not read the status from luci.nettune.')),
+			data[0].cpus ? this.state(data[0]) : E('div', { 'class': 'cbi-section' }, [
+				E('div', { 'class': 'alert-message warning' }, _('Could not read the status from luci.nettune.')),
+				this.buttons({})
+			]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', _('Diagnostics')),
 				status ? tabs(status) : E('em', _('Could not run /usr/sbin/nettune-status.'))

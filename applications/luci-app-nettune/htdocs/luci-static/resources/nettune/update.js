@@ -5,6 +5,8 @@
 'require uci';
 
 const KEY = 'nettune-update';
+// a failed check (e.g. a login just after boot, before the WAN is up) is asked again after this
+const RETRY = 300000;
 
 const callCheck = rpc.declare({ object: 'luci.nettune', method: 'check' });
 
@@ -26,7 +28,7 @@ return baseclass.extend({
 
 			try { c = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 
-			return (c && c.sid == sid) ? c.r : this.ask(sid);
+			return (c && c.sid == sid && (c.r || Date.now() - c.t < RETRY)) ? c.r : this.ask(sid);
 		}).catch(() => null);
 	},
 
@@ -36,8 +38,8 @@ return baseclass.extend({
 			this.pending = callCheck().then(function(r) {
 				r = (r && !r.error) ? r : null;
 
-				// a failure is kept too, so a router without internet is not retried on every poll
-				try { localStorage.setItem(KEY, JSON.stringify({ sid: sid, r: r })); } catch (e) {}
+				// a failure is kept for a few minutes, so a router without internet is not asked on every poll
+				try { localStorage.setItem(KEY, JSON.stringify({ sid: sid, r: r, t: Date.now() })); } catch (e) {}
 
 				return r;
 			}).catch(() => null).finally(() => { this.pending = null; });

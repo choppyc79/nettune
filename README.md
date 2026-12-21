@@ -29,7 +29,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| CPU governor | `performance` | Any governor the device offers, or leave it alone. |
+| CPU governor | `performance` | Any governor the device offers, or leave it alone. Without CPU frequency scaling (x86 VMs, some SoCs) the setting is hidden and the governor left alone. |
 
 **Port features** (all default to "do not change"; EEE, flow control and GRO need the `ethtool` package)
 
@@ -58,7 +58,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Packets per poll round | `net.core.netdev_budget` |
 | Poll round time limit | `net.core.netdev_budget_usecs` |
 
-Each field shows the value in effect as its placeholder. Emptying one puts back the value from before nettune at the next Apply.
+Each field shows the value in effect as its placeholder and only takes values in a sane range. Emptying one puts back the value from before nettune at the next Apply.
 
 A port counts as hardware RSS when it has more than one RX queue and at least one MSI interrupt vector per RX queue. That is detected per port, so there is no driver list to keep.
 
@@ -70,13 +70,13 @@ Physical Ethernet ports are the network devices that have a driver and no device
 
 On a router with a DSA switch, the only such port is usually the switch's CPU link (often `eth0`): packet steering and interrupts there cover all switch ports, but the switch ports themselves (`lan1`, `wan`, ...) get no port features or link speed. Select ports on the Port features tab rather than leaving it at all ports: the CPU link is a fixed link, so the kernel refuses a different speed there and EEE or flow control usually has no effect.
 
-The first Apply saves what it finds. Restore puts back only what Apply changed: governor (per CPU), packet steering, irqbalance, pinned interrupts (to their own CPUs), kernel limits including `rps_sock_flow_entries`, port features (flow control RX and TX each) and link speed, and it resets the queues. Restart re-applies in place, without the restore in between.
+The first Apply saves what it finds. Restore puts back only what Apply changed: governor (per CPU), packet steering, irqbalance, pinned interrupts (to their own CPUs), kernel limits including `rps_sock_flow_entries`, port features (flow control RX and TX each) and link speed, and it resets the queues; where OpenWrt's packet steering runs, it then re-applies its own masks. Setting one of these back to "Do not change" puts its old value back at the next Apply or Save & Apply, without a Restore. Restart re-applies in place, without the restore in between.
 
 Kernel limits are written once per Apply. Anything that re-runs `/etc/init.d/sysctl` afterwards, such as a package installing a `sysctl.d` file, puts OpenWrt's values back until the next Apply or Save & Apply.
 
 ## Pages
 
-**Overview** shows at a glance whether the tuning is applied and starts at boot, the governor, OpenWrt packet steering, irqbalance and firewall flow offloading, with the controls below.
+**Overview** shows at a glance whether the tuning is applied and starts at boot, the governor, OpenWrt packet steering, irqbalance and firewall flow offloading, with the controls below. It warns when SQM runs together with flow offloading, as offloaded flows skip some or all of SQM's shaping.
 
 | Control | Runs |
 |---|---|
@@ -89,7 +89,7 @@ Below that, the output of `/usr/sbin/nettune-status` (also works over SSH) in Sy
 
 Restore only lasts past a reboot if start at boot is disabled as well.
 
-**Tuning** edits `/etc/config/nettune`. Save & Apply re-applies straight away while the tuning is applied; otherwise the settings are used at the next Apply or boot.
+**Tuning** edits `/etc/config/nettune`. Save & Apply re-applies straight away while the tuning is applied, when a setting the tuning uses has changed; otherwise the settings are used at the next Apply or boot.
 
 At boot, with start at boot enabled, the tuning is applied as soon as the `lan` interface comes up (`/etc/hotplug.d/iface/10-nettune`, ahead of the other iface scripts): `br-lan`, or its single port on routers without a bridge, or the first interface up where there is no `lan`. `S99nettune`, which on some builds is a minute or more later, is only the fall-back: it applies if the hotplug script has not, and otherwise does nothing. Restore turns that off until the next boot. Once applied, every later `ifup` re-applies as well: drivers such as `r8169`/`r8125` and `stmmac` only get their interrupts when the port opens, so a port brought up after `lan` (often the WAN) is pinned only then.
 
@@ -107,11 +107,13 @@ Syslog (`logread -e nettune`) gets one line per port and one summary line on `st
 
 ## Updating
 
-Once per login the router compares its version with the one on `main` (on the Status overview LuCI opens after login, or the first nettune page), and a notice says when a newer one is out. The answer is kept for the login session, so GitHub is not asked again on every page.
+Once per login the router compares its version with the one on `main` (on the Status overview LuCI opens after login, or the first nettune page), and a notice says when a newer one is out. The answer is kept for the login session, so GitHub is not asked again on every page; a failed check (no internet yet) is retried after 5 minutes.
 
 The **Advanced** tab shows the installed and latest versions, with **Check now** and **Update**. Update upgrades `nettune` and `luci-app-nettune` together the way they were installed: with `apk` or `opkg` from the package feed (lists refreshed first), or by re-running `install.sh`. It runs in the background, shows its output, and logs the result to syslog. Reload the page when it is done to load the new LuCI files.
 
 Turn the automatic check off with **Check for updates** on the Advanced tab (`option update_check`). With it off, nothing contacts GitHub unless you press Check now.
+
+**Show support info** on the Advanced tab puts `nettune-status` (device, OpenWrt version, settings) and the nettune log lines in one block with a Copy button, for a forum post or issue.
 
 ## Package repository
 
@@ -201,14 +203,40 @@ applications/luci-app-nettune/              package luci-app-nettune (LuCI app)
   htdocs/luci-static/resources/view/nettune/
     overview.js                             Overview tab (state, controls, diagnostics)
     tuning.js                               Tuning tab
-    advanced.js                             Advanced tab (version, update, update check)
+    advanced.js                             Advanced tab (version, update, update check, support info, log)
   htdocs/luci-static/resources/view/status/include/90_nettune.js   update notice on Status > Overview
   htdocs/luci-static/resources/nettune/update.js   update notice
-  root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, check, update, update_status, service (start/stop/enable/disable of nettune only)
+  root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, log, check, update, update_status, service (start/stop/enable/disable of nettune only)
   root/usr/share/luci/menu.d/luci-app-nettune.json
   root/usr/share/rpcd/acl.d/luci-app-nettune.json
 keys/                                       public signing keys of the package repository
+test/                                       lint, SDK build and QEMU install test, used locally and by CI
+.githooks/                                  commit-msg (sign-off, prefix) and pre-push (lint) hooks
+ROADMAP.md                                  planned features and known gaps
 ```
+
+## Development
+
+On Ubuntu (WSL is fine), once per clone:
+
+```
+sh test/setup.sh                 # qemu, shellcheck, node, SDK tools; git hooks and identity
+```
+
+Then:
+
+```
+sh test/lint.sh                  # what the lint check runs; the pre-push hook runs it too
+sh test/build.sh 25.12           # build both packages with the 25.12 SDK (apk); 24.10 for ipk
+sh test/vm.sh 25.12 "$(sh test/build.sh 25.12)"   # boot OpenWrt in QEMU, install, check
+sh test/vm.sh -k 25.12 <dir>     # same, then leave it up: ssh -p 2222 root@127.0.0.1, LuCI http://127.0.0.1:8080
+```
+
+Downloads are cached in `~/.cache/nettune`. Without KVM (WSL on Windows 10) the VM runs emulated and boots in about a minute.
+
+Commit subjects start with the package or area (`nettune:`, `luci-app-nettune:`, `ci:`, `docs:`) and carry a `Signed-off-by` line; the commit-msg hook adds the sign-off.
+
+Flow: commit locally, push to `dev` (lint, build, VM test run), then open a pull request from `dev` to `main`. `lint`, `commits`, `build ipk`, `build apk`, `vmtest ipk` and `vmtest apk` must pass before it can merge, and only `main` publishes the package repository.
 
 ## Releasing
 

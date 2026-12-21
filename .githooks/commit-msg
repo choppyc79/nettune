@@ -1,0 +1,6 @@
+#!/bin/sh
+# add the committer's sign-off, then check the message; merges (git pull) keep git's own subject
+git interpret-trailers --in-place --if-exists doNothing \
+	--trailer "Signed-off-by: $(git var GIT_COMMITTER_IDENT | sed 's/>.*/>/')" "$1"
+git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
+exec sh "$(git rev-parse --show-toplevel)/test/msgcheck.sh" "$1"

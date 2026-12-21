@@ -9,6 +9,7 @@
 const callUpdate = rpc.declare({ object: 'luci.nettune', method: 'update' });
 const callUpdateStatus = rpc.declare({ object: 'luci.nettune', method: 'update_status' });
 const callLog = rpc.declare({ object: 'luci.nettune', method: 'log', expect: { text: '' } });
+const callReport = rpc.declare({ object: 'luci.nettune', method: 'report', expect: { text: '' } });
 const ro = !L.hasViewPermission() || null;
 
 const VIA = { apk: _('apk package'), opkg: _('opkg package'), script: _('install.sh') };
@@ -53,6 +54,29 @@ return view.extend({
 				}, _('Changes'))
 			])
 		]);
+	},
+
+	// what the testers thread asks for: device, OpenWrt version (both in the report) and the log
+	handleSupport() {
+		return Promise.all([ L.resolveDefault(callReport(), ''), L.resolveDefault(callLog(), '') ]).then(d => {
+			const t = E('textarea', {
+				'class': 'cbi-input-textarea', 'readonly': 'readonly', 'wrap': 'off', 'rows': 20,
+				'style': 'width:100%;font-size:12px;font-family:monospace'
+			}, [ '[code]\n# nettune-status\n%s\n\n# logread -e nettune\n%s\n[/code]'.format(d[0].trim(), d[1].trim()) ]);
+
+			// the clipboard needs https; over plain http the text is selected for Ctrl+C
+			const copy = () => {
+				t.select();
+				return (navigator.clipboard && window.isSecureContext)
+					? navigator.clipboard.writeText(t.value).then(() => ui.addNotification(null, E('p', _('Copied.')), 'info'))
+					: Promise.resolve(document.execCommand('copy') && ui.addNotification(null, E('p', _('Copied.')), 'info'));
+			};
+
+			this.support.replaceChildren(t, E('div', { 'style': 'margin-top:.5em' }, [
+				E('button', { 'class': 'btn cbi-button cbi-button-action', 'click': ui.createHandlerFn(this, copy) }, _('Copy'))
+			]));
+			t.select();
+		});
 	},
 
 	// nettune lines of the system log, as on Status > System Log; stays at the end unless scrolled up
@@ -130,6 +154,10 @@ return view.extend({
 			'style': 'width:100%;margin-top:1em;font-size:12px;font-family:monospace'
 		});
 		this.showLog(data[2]);
+		this.support = E('div', {}, E('button', {
+			'class': 'btn cbi-button cbi-button-action',
+			'click': ui.createHandlerFn(this, 'handleSupport')
+		}, _('Show support info')));
 		this.log.scrollTop = this.log.scrollHeight;
 		poll.add(() => this.refreshLog(), 5);
 
@@ -147,6 +175,11 @@ return view.extend({
 			E('h2', _('Advanced')),
 			E('div', { 'class': 'cbi-map-descr' }, _('Version, updates and log for nettune and its LuCI app.')),
 			E('div', { 'class': 'cbi-section' }, [ E('h3', _('Version')), this.node ]),
+			E('div', { 'class': 'cbi-section' }, [
+				E('h3', _('Support info')),
+				E('div', { 'class': 'cbi-section-descr' }, _('Status and log in one block, to paste into a forum post. Includes device and OpenWrt version.')),
+				this.support
+			]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', _('Log')),
 				E('div', { 'class': 'cbi-section-descr' }, _('nettune lines of the system log (logread -e nettune): apply, restore, reloads with what triggered them, and updates. Refreshed every 5 seconds.')),

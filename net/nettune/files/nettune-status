@@ -4,7 +4,8 @@
 . /usr/share/nettune/lib.sh
 
 r() { cat "$1" 2>/dev/null || echo -; }
-mhz() { echo $(($(cat "$1" 2>/dev/null || echo 0) / 1000)); }
+# kHz file -> MHz, "-" without cpufreq
+mhz() { _k=$(cat "$1" 2>/dev/null) && echo $((_k / 1000)) || echo -; }
 h() { printf '\n== %s ==\n' "$1"; }
 
 [ -f /etc/openwrt_release ] && . /etc/openwrt_release

@@ -11,6 +11,7 @@ USE_PROCD=1
 STATE=/etc/nettune.state
 LIVE=/var/run/nettune.applied
 OFF=/var/run/nettune.restored
+CONF=/var/run/nettune.conf
 ETHTOOL=$(command -v ethtool)
 
 on() { [ -x "/etc/init.d/$1" ] && "/etc/init.d/$1" enabled && echo 1 || echo 0; }
@@ -25,7 +26,7 @@ save_state() {
 		ps_boot=$(on packet_steering)
 		irq_uci='$(uci -q get irqbalance.irqbalance.enabled | tr -cd 0-9)'
 		irq_boot=$(on irqbalance)
-		gov='$(tr -cd a-z0-9_ <"$NT_CPU/cpu0/cpufreq/scaling_governor" 2>/dev/null)'
+		gov='$({ tr -cd a-z0-9_ <"$NT_CPU/cpu0/cpufreq/scaling_governor"; } 2>/dev/null)'
 	EOF
 	# each CPU's own governor, for big.LITTLE clusters that differ
 	for f in "$NT_CPU"/cpu*/cpufreq/scaling_governor; do
@@ -36,6 +37,15 @@ save_state() {
 
 # note in the snapshot that start changed $1 (gov, ps, irq), so stop puts back only that
 manage() { grep -qx "m_$1=1" "$STATE" || echo "m_$1=1" >>"$STATE"; }
+
+# $1=gov|ps|irq: whether start changed it; forgotten here, as the caller puts it back
+managed() { grep -qx "m_$1=1" "$STATE" && sed -i "/^m_$1=1\$/d" "$STATE"; }
+
+# $1=key: a value from the snapshot
+st() { sed -n "s/^$1=//p" "$STATE" | tr -d "'"; }
+
+# the settings Apply used, without those only LuCI reads (a change there needs no re-apply)
+conf() { uci -q show nettune | grep -v '\.update_check='; }
 
 # $1=config.section.option  $2=value ('' = was unset)
 uci_put() {
@@ -222,6 +232,49 @@ nth() {
 	echo "$1"
 }
 
+# put back what start changed, as it was before the first start: by stop, and by start for a
+# setting changed back to "Do not change". Each adds its name to $r for the log
+gov_back() {
+	local f v
+	managed gov || return 0
+	if grep -q '^#gov ' "$STATE"; then
+		sed -n 's/^#gov //p' "$STATE" | while read -r f v; do
+			[ -w "$f" ] && [ -n "$v" ] && echo "$v" >"$f" 2>/dev/null
+		done
+	else
+		v=$(st gov)
+		[ -n "$v" ] && governors "$v"
+	fi
+	r="$r governor"
+}
+
+ps_back() {
+	managed ps || return 0
+	uci_put network.globals.packet_steering "$(st ps_uci)"
+	svc packet_steering "$(st ps_boot)"
+	r="$r packet_steering"
+}
+
+irq_back() {
+	local v
+	managed irq || return 0
+	v=$(st irq_uci)
+	[ -x /etc/init.d/irqbalance ] && uci_put irqbalance.irqbalance.enabled "$v"
+	svc irqbalance "$(st irq_boot)"
+	r="$r irqbalance"
+}
+
+# $1=eee|pause|gro, none = all of them: the ports' "#nic" values
+nic_back() {
+	local dev f v k=${1:-[a-z]*}
+	[ -n "$ETHTOOL" ] && grep -q "^#nic [^ ]* $k " "$STATE" || return 0
+	sed -n "s/^#nic \([^ ]* $k .*\)/\1/p" "$STATE" | while read -r dev f v; do
+		nic_set "$dev" "$f" $v
+	done
+	sed -i "/^#nic [^ ]* $k /d" "$STATE"
+	r="$r ${1:-nic-features}"
+}
+
 load_config() {
 	config_load nettune
 	config_get governor main governor performance
@@ -253,7 +306,7 @@ load_config() {
 start_service() {
 	local governor steering rps rps_cpus xps xps_cpus rfs_flows packet_steering
 	local irq irq_pin irq_pin_cpus eee pause gro nic_ports link_speed
-	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist pinned nic ib net adv rss=0 c=0 n=0 k=0
+	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist pinned nic ib net adv r rss=0 c=0 n=0 k=0
 
 	# one run at a time: boot, LuCI and the hotplug script can all ask for one
 	procd_lock
@@ -265,18 +318,28 @@ start_service() {
 	irqlist=$(nt_pick "$irq_pin" "$irq_pin_cpus")
 	set -- $(nt_cpus); ncpu=$#
 
-	[ "$governor" = keep ] || {
+	# only a governor the kernel offers; without cpufreq (x86 VMs, some SoCs) there is none to set
+	f=$NT_CPU/cpu0/cpufreq
+	if [ "$governor" = keep ]; then
+		gov_back
+	elif [ ! -w "$f/scaling_governor" ]; then
+		governor=none
+	elif grep -qw "$governor" "$f/scaling_available_governors" 2>/dev/null; then
 		manage gov
 		governors "$governor"
-	}
+	else
+		[ -n "$quiet" ] || logger -t nettune "governor $governor is not offered by this kernel, left as it is"
+	fi
 
 	# built-in packet steering off: stop drops its procd interface/network triggers,
 	# uci=0 keeps a re-enabled copy (e.g. after sysupgrade) from re-applying its masks
-	[ "$packet_steering" = keep ] || {
+	if [ "$packet_steering" = keep ]; then
+		ps_back
+	else
 		manage ps
 		uci_put network.globals.packet_steering 0
 		svc packet_steering 0
-	}
+	fi
 
 	# link speed, on the selected ports (none selected = all of them); a port no longer
 	# limited gets its device section back. Done first, as netifd renegotiates the links
@@ -350,6 +413,12 @@ start_service() {
 	done
 	sysctl_put net.core.rps_sock_flow_entries "$c"
 
+	# a port feature back to "Do not change" gets its value from before nettune back
+	for f in eee pause gro; do
+		eval "v=\$$f"
+		case "$v" in on|off) ;; *) nic_back "$f" ;; esac
+	done
+
 	for f in $NT_SYSCTL; do
 		config_get v main "${f%%=*}"
 		sysctl_put "${f#*=}" "$v"
@@ -362,11 +431,14 @@ start_service() {
 		pin|off)    ib=0 ;;
 		*)          ib= ;;
 	esac
-	[ -n "$ib" ] && {
+	if [ -n "$ib" ]; then
 		manage irq
 		[ -x /etc/init.d/irqbalance ] && uci_put irqbalance.irqbalance.enabled "$ib"
 		svc irqbalance "$ib"
-	}
+	else
+		irq_back
+	fi
+	conf >"$CONF"
 
 	logger -t nettune "${quiet:-started${NT_WHY:+ ($NT_WHY)}}: version=$(cat /usr/share/nettune/version 2>/dev/null) ports=$n governor=$governor steering=$steering rps=$rpsmask" \
 		"rfs=$c irq=$irq packet_steering=$packet_steering link_speed=$link_speed"
@@ -379,6 +451,10 @@ service_triggers() {
 
 # the same as start with one log line: Save & Apply, and the hotplug scripts (they set NT_WHY)
 reload_service() {
+	# Save & Apply that changed nothing tuning uses (e.g. only the update check)
+	[ -n "$NT_WHY" ] || [ "$(conf)" != "$(cat "$CONF" 2>/dev/null)" ] || return 0
+	# a hotplug re-apply queued behind a Restore must not undo it
+	[ -n "$NT_WHY" ] && [ -e "$OFF" ] && return 0
 	quiet="re-applied (${NT_WHY:-config changed})"
 	start
 }
@@ -398,14 +474,15 @@ boot() {
 }
 
 stop_service() {
-	local f dev v ps_uci ps_boot irq_uci irq_boot gov m_gov m_ps m_irq net adv r=
+	local f dev v net adv r=
 
+	# one run at a time, as for start: a hotplug re-apply must not interleave with this
+	procd_lock
 	irq_reset
-	rm -f "$LIVE"
+	rm -f "$LIVE" "$CONF"
 	: >"$OFF"
-	[ -f "$STATE" ] && . "$STATE"
 
-	# queues back to kernel defaults before packet steering re-applies its own
+	# queues back to kernel defaults; OpenWrt's packet steering re-applies its own below
 	for dev in $(nt_ports); do
 		for f in /sys/class/net/"$dev"/queues/rx-*/rps_cpus /sys/class/net/"$dev"/queues/tx-*/xps_cpus \
 			/sys/class/net/"$dev"/queues/rx-*/rps_flow_cnt; do
@@ -414,49 +491,28 @@ stop_service() {
 	done
 	echo 0 >/proc/sys/net/core/rps_sock_flow_entries
 
-	[ -f "$STATE" ] || {
-		logger -t nettune "stopped${NT_WHY:+ ($NT_WHY)}: queues reset, no $STATE to restore from"
-		return 0
-	}
+	if [ -f "$STATE" ]; then
+		gov_back
+		ps_back
+		irq_back
+		for f in $(sed -n 's/^#sysctl \(.*\) /\1=/p' "$STATE"); do
+			echo "${f#*=}" >"$(nt_sysctl "${f%%=*}")" 2>/dev/null && r="$r ${f##*.}"
+		done
+		nic_back
+		# not a pipe: net must reach net_apply
+		for dev in $(sed -n 's/^#link \([^ ]*\) .*/\1/p' "$STATE"); do
+			set -- $(sed -n "s/^#link \($dev .*\)/\1/p" "$STATE")
+			link_back "$@"
+			adv="$adv $dev=$3"
+		done
+		net_apply
+		for v in $adv; do link_adv "${v%%=*}" "${v#*=}"; done
+		[ -n "$net" ] && r="$r link-speed"
+		rm -f "$STATE"
+	fi
 
-	# put back what start changed, as it was before the first start
-	[ -n "$m_gov" ] && {
-		if grep -q '^#gov ' "$STATE"; then
-			sed -n 's/^#gov //p' "$STATE" | while read -r f v; do
-				[ -w "$f" ] && [ -n "$v" ] && echo "$v" >"$f" 2>/dev/null
-			done
-		else
-			[ -n "$gov" ] && governors "$gov"
-		fi
-		r="$r governor=$gov"
-	}
-	[ -n "$m_ps" ] && {
-		uci_put network.globals.packet_steering "$ps_uci"
-		svc packet_steering "$ps_boot"
-		r="$r packet_steering(uci=${ps_uci:-unset} boot=$ps_boot)"
-	}
-	[ -n "$m_irq" ] && {
-		[ -x /etc/init.d/irqbalance ] && [ -n "$irq_uci" ] && uci_put irqbalance.irqbalance.enabled "$irq_uci"
-		svc irqbalance "$irq_boot"
-		r="$r irqbalance(uci=${irq_uci:-unset} boot=$irq_boot)"
-	}
-	for f in $(sed -n 's/^#sysctl \(.*\) /\1=/p' "$STATE"); do
-		echo "${f#*=}" >"$(nt_sysctl "${f%%=*}")" 2>/dev/null && r="$r ${f##*.}"
-	done
-	[ -n "$ETHTOOL" ] && sed -n 's/^#nic //p' "$STATE" | while read -r dev f v; do
-		nic_set "$dev" "$f" $v
-	done
-	grep -q '^#nic ' "$STATE" && r="$r nic-features"
-	# not a pipe: net must reach net_apply
-	for dev in $(sed -n 's/^#link \([^ ]*\) .*/\1/p' "$STATE"); do
-		set -- $(sed -n "s/^#link \($dev .*\)/\1/p" "$STATE")
-		link_back "$@"
-		adv="$adv $dev=$3"
-	done
-	net_apply
-	for v in $adv; do link_adv "${v%%=*}" "${v#*=}"; done
-	[ -n "$net" ] && r="$r link-speed"
-
-	rm -f "$STATE"
+	# OpenWrt's packet steering, where it runs, puts its masks back now rather than at the
+	# next network event (nettune zeroed them above, also when it was left to "Do not change")
+	[ "$(on packet_steering)" = 1 ] && /etc/init.d/packet_steering reload >/dev/null 2>&1 && r="$r packet-steering-masks"
 	logger -t nettune "stopped${NT_WHY:+ ($NT_WHY)}: queues reset, restored${r:- nothing else}"
 }

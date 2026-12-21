@@ -1,0 +1,7 @@
+#!/bin/sh
+# lint before anything leaves this machine (the version bump is checked on the PR to main)
+if ! command -v shellcheck >/dev/null || ! command -v node >/dev/null; then
+	echo 'pre-push: lint skipped, shellcheck/node not found (push from WSL to lint locally)'
+	exit 0
+fi
+exec sh "$(git rev-parse --show-toplevel)/test/lint.sh"
