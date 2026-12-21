@@ -21,6 +21,9 @@ INIT=/etc/init.d/nettune
 r() { cat "$1" 2>/dev/null; }
 yn() { "$@" >/dev/null 2>&1 && echo 1 || echo 0; }
 
+# an enabled SQM queue on any interface
+sqm_on() { uci -q show sqm | grep -q "\.enabled='1'"; }
+
 # x.y.z -> comparable integer
 num() { echo "$1" | awk -F. '{ printf "%d%03d%03d", $1, $2, $3 }'; }
 
@@ -54,6 +57,8 @@ status() {
 	json_add_string packet_steering "$(uci -q get network.globals.packet_steering)"
 	json_add_string irqbalance "$irq"
 	json_add_string flow "$flow"
+	# SQM shaping on any interface: offloaded flows skip it
+	json_add_boolean sqm "$(yn sqm_on)"
 	json_add_boolean ethtool "$(yn command -v ethtool)"
 
 	# current value of each kernel limit, by uci option
@@ -172,13 +177,17 @@ check() {
 }
 
 service() {
-	local input action
+	local input action out
 	read -r input
 	json_load "$input"
 	json_get_var action action
 	json_init
 	case "$action" in
-		start|stop) NT_WHY=LuCI "$INIT" "$action" >/dev/null 2>&1; json_add_int code $? ;;
+		# a failure answers with the last lines it printed, for the LuCI notice
+		start|stop)
+			out=$(NT_WHY=LuCI "$INIT" "$action" 2>&1)
+			json_add_int code $?
+			[ -n "$out" ] && json_add_string output "$(echo "$out" | tail -n 3)" ;;
 		enable|disable)
 			"$INIT" "$action" >/dev/null 2>&1; json_add_int code $?
 			logger -t nettune "start at boot ${action}d (LuCI)" ;;

@@ -82,11 +82,12 @@ return view.extend({
 			return o;
 		};
 
-		// an optional kernel limit; the placeholder is the value in effect now
-		const limit = function(tab, name, title, descr) {
-			let o = s.taboption(tab, form.Value, name, title, descr + ' ' + _('Blank: unchanged.'));
+		// an optional kernel limit within a sane range; the placeholder is the value in effect now
+		const limit = function(tab, name, title, descr, min, max) {
+			let o = s.taboption(tab, form.Value, name, title,
+				descr + ' ' + _('%d to %d.').format(min, max) + ' ' + _('Blank: unchanged.'));
 
-			o.datatype = 'uinteger';
+			o.datatype = 'range(%d,%d)'.format(min, max);
 			o.optional = true;
 			o.placeholder = (st.sysctl || {})[name];
 
@@ -164,13 +165,18 @@ return view.extend({
 
 		/* CPU */
 
-		o = s.taboption('cpu', form.ListValue, 'governor', _('CPU governor'),
-			st.governors
-				? _('Performance gives the steadiest packet handling. Now: %s.').format(st.governor)
-				: _('No CPU frequency scaling on this device.'));
-		(st.governors || '').split(/\s+/).filter(g => g).forEach(g => o.value(g));
-		o.value('keep', _('Do not change'));
-		o.default = 'performance';
+		// without cpufreq there is nothing to choose, and start leaves the governor alone
+		if (st.governors) {
+			o = s.taboption('cpu', form.ListValue, 'governor', _('CPU governor'),
+				_('Performance gives the steadiest packet handling. Now: %s.').format(st.governor));
+			st.governors.split(/\s+/).filter(g => g).forEach(g => o.value(g));
+			o.value('keep', _('Do not change'));
+			o.default = 'performance';
+		}
+		else {
+			o = s.taboption('cpu', form.DummyValue, '_governor', _('CPU governor'));
+			o.cfgvalue = () => _('No CPU frequency scaling on this device, so nothing to set.');
+		}
 
 		/* port features */
 
@@ -206,27 +212,27 @@ return view.extend({
 		/* connections */
 
 		limit('ct', 'ct_udp', _('UDP timeout'),
-			_('Seconds a one-way UDP flow is kept.'));
+			_('Seconds a one-way UDP flow is kept.'), 10, 3600);
 
 		limit('ct', 'ct_udp_stream', _('UDP stream timeout'),
-			_('Seconds an idle two-way UDP flow (game, call, VPN) is kept.'));
+			_('Seconds an idle two-way UDP flow (game, call, VPN) is kept.'), 30, 3600);
 
 		limit('ct', 'ct_tcp', _('TCP established timeout'),
-			_('Seconds an idle established TCP connection is kept.'));
+			_('Seconds an idle established TCP connection is kept.'), 300, 432000);
 
 		limit('ct', 'ct_max', _('Connection table size'),
-			_('Max tracked connections; new ones drop when full.'));
+			_('Max tracked connections; new ones drop when full.'), 1024, 2097152);
 
 		/* expert */
 
 		limit('expert', 'backlog', _('Backlog queue length'),
-			_('Packets a CPU may queue before dropping.'));
+			_('Packets a CPU may queue before dropping.'), 100, 100000);
 
 		limit('expert', 'budget', _('Packets per poll round'),
-			_('Packets per network poll round.'));
+			_('Packets per network poll round.'), 50, 10000);
 
 		limit('expert', 'budget_usecs', _('Poll round time limit'),
-			_('Microseconds per network poll round.'));
+			_('Microseconds per network poll round.'), 500, 100000);
 
 		// the speeds above are from page load; keep them live, as Apply re-negotiates the links.
 		// Only the label: a multi-select item also holds the checkbox ui.Dropdown put in it
@@ -237,6 +243,12 @@ return view.extend({
 				.forEach(li => (li.querySelector('label') || li).textContent = portLabel(p)));
 		}), 15);
 
-		return m.render().then(node => E([], [ update.banner(), node ]));
+		return m.render().then(node => E([], [
+			update.banner(),
+			// without the status the CPU, port and ethtool details below are missing, not absent
+			st.cpus ? '' : E('div', { 'class': 'alert-message warning' },
+				_('Could not read the status from luci.nettune, so CPUs, ports and port features may be missing below. Saved settings still apply.')),
+			node
+		]));
 	}
 });
