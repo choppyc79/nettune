@@ -85,7 +85,7 @@ return view.extend({
 		// an optional kernel limit within a sane range; the placeholder is the value in effect now
 		const limit = function(tab, name, title, descr, min, max) {
 			let o = s.taboption(tab, form.Value, name, title,
-				descr + ' ' + _('%d to %d.').format(min, max) + ' ' + _('Blank: unchanged.'));
+				_('%s %d to %d, blank: unchanged.').format(descr, min, max));
 
 			o.datatype = 'range(%d,%d)'.format(min, max);
 			o.optional = true;
@@ -204,9 +204,7 @@ return view.extend({
 		}
 		else {
 			o = s.taboption('nic', form.DummyValue, '_ethtool', _('More features'));
-			o.cfgvalue = function() {
-				return _('Install ethtool for EEE, flow control, GRO and real port speeds.');
-			};
+			o.cfgvalue = () => _('Install ethtool for EEE, flow control, GRO and real port speeds.');
 		}
 
 		/* connections */

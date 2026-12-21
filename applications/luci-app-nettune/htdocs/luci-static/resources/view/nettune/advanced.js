@@ -69,7 +69,7 @@ return view.extend({
 				t.select();
 				return (navigator.clipboard && window.isSecureContext)
 					? navigator.clipboard.writeText(t.value).then(() => ui.addNotification(null, E('p', _('Copied.')), 'info'))
-					: Promise.resolve(document.execCommand('copy'));
+					: Promise.resolve(document.execCommand('copy') && ui.addNotification(null, E('p', _('Copied.')), 'info'));
 			};
 
 			this.support.replaceChildren(t, E('div', { 'style': 'margin-top:.5em' }, [
@@ -177,7 +177,7 @@ return view.extend({
 			E('div', { 'class': 'cbi-section' }, [ E('h3', _('Version')), this.node ]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', _('Support info')),
-				E('div', { 'class': 'cbi-section-descr' }, _('Status and log in one block, ready to paste into a forum post or issue. Includes the device and OpenWrt version.')),
+				E('div', { 'class': 'cbi-section-descr' }, _('Status and log in one block, to paste into a forum post. Includes device and OpenWrt version.')),
 				this.support
 			]),
 			E('div', { 'class': 'cbi-section' }, [
