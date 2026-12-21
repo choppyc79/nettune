@@ -2,11 +2,14 @@ name: repo
 
 # builds nettune and luci-app-nettune and publishes them as signed opkg and apk
 # repositories on GitHub Pages; both packages are arch "all", so one index serves every target
-# dev only builds (packages downloadable from the run); main also publishes
+# dev and PRs to main build and install-test them in QEMU (test/vm.sh); only main publishes
 on:
   push:
     branches: [main, dev]
-    paths: ['net/**', 'applications/**', 'keys/**', '.github/workflows/repo.yml']
+    paths: ['net/**', 'applications/**', 'keys/**', 'test/**', '.github/workflows/repo.yml']
+  # no paths filter, so the required checks always report on PRs
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +21,7 @@ concurrency:
 
 jobs:
   build:
+    name: build ${{ matrix.fmt }}
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -71,9 +75,33 @@ jobs:
           name: ${{ matrix.fmt }}
           path: site/${{ matrix.fmt }}
 
-  deploy:
+  vmtest:
+    name: vmtest ${{ matrix.fmt }}
     needs: build
-    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { fmt: ipk, series: '24.10' }
+          - { fmt: apk, series: '25.12' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: QEMU
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y -qq qemu-system-x86 >/dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.fmt }}
+          path: pkgs
+      - name: Install test
+        run: sh test/vm.sh ${{ matrix.series }} pkgs
+
+  deploy:
+    needs: [build, vmtest]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       pages: write
