@@ -53,6 +53,8 @@ if [ "$FMT" = apk ]; then i='apk add --allow-untrusted /tmp/p/*.apk'; else i='op
 vm "$i" >"$run/install.log" 2>&1 || { cat "$run/install.log"; die "install failed"; }
 
 n=0
+# $1=what $2=got $3=expected
+eq() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: $2"; n=$((n + 1)); fi; }
 chk() { if vm "$2" >/dev/null 2>&1; then echo "ok   $1"; else echo "FAIL $1"; n=$((n + 1)); fi; }
 chk 'enabled at boot' '/etc/init.d/nettune enabled'
 vm '/etc/init.d/nettune restart; sleep 3'
@@ -73,7 +75,9 @@ for p in eth0 eth1; do
 done
 chk 'rpcd status' 'ubus call luci.nettune status | jsonfilter -e @ >/dev/null'
 c=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/cgi-bin/luci/)
-case "$c" in 200|403) echo "ok   luci http $c" ;; *) echo "FAIL luci http $c"; n=$((n + 1)) ;; esac
+case "$c" in 403) c=200 ;; esac
+eq 'luci http' "$c" 200
+chk 'no cpufreq: governor left alone' 'logread -e nettune | grep -q "governor=none"'
 # Save & Apply ($1 = uci set arguments): how many re-applies it caused, waiting up to 10 s for one
 saved() {
 	vm "b=\$(logread -e nettune | grep -c 'config changed'); uci set $1; uci commit nettune; reload_config
@@ -83,10 +87,8 @@ saved() {
 # a change only LuCI reads re-applies nothing; "Do not change" puts OpenWrt's own setting back
 # (reload_config sends nothing on its first run, only records the configs to compare with later)
 vm 'reload_config; sleep 2'
-r=$(saved nettune.main.update_check=0)
-if [ "$r" = 0 ]; then echo "ok   update check alone: no re-apply"; else echo "FAIL update check alone: $r re-applies"; n=$((n + 1)); fi
-r=$(saved nettune.main.packet_steering=keep)
-if [ "$r" = 1 ]; then echo "ok   packet steering keep: re-applied"; else echo "FAIL packet steering keep: $r re-applies"; n=$((n + 1)); fi
+eq 'update check alone: re-applies' "$(saved nettune.main.update_check=0)" 0
+eq 'packet steering keep: re-applies' "$(saved nettune.main.packet_steering=keep)" 1
 chk 'packet steering keep: OpenWrt setting back' '/etc/init.d/packet_steering enabled'
 vm 'NT_WHY=test /etc/init.d/nettune stop'
 chk 'restore' '[ ! -f /var/run/nettune.applied ] && [ ! -f /etc/nettune.state ] && logread -e nettune | tail -n 1 | grep -q "stopped (test)"'
