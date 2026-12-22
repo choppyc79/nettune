@@ -24,9 +24,6 @@ yn() { "$@" >/dev/null 2>&1 && echo 1 || echo 0; }
 # settings saved since the last apply, while tuning is applied
 pending() { [ -f /var/run/nettune.applied ] && [ "$(nt_conf)" != "$(r /var/run/nettune.conf)" ]; }
 
-# an enabled SQM queue on any interface
-sqm_on() { uci -q show sqm | grep -q "\.enabled='1'"; }
-
 # x.y.z -> comparable integer
 num() { echo "$1" | awk -F. '{ printf "%d%03d%03d", $1, $2, $3 }'; }
 
@@ -63,7 +60,7 @@ status() {
 	json_add_string irqbalance "$irq"
 	json_add_string flow "$flow"
 	# SQM shaping on any interface: offloaded flows skip it
-	json_add_boolean sqm "$(yn sqm_on)"
+	json_add_boolean sqm "$(yn nt_sqm)"
 	json_add_boolean ethtool "$(yn command -v ethtool)"
 
 	# current value of each kernel limit, by uci option
@@ -95,9 +92,7 @@ status() {
 		json_add_boolean rss "$(yn nt_rss "$dev")"
 		json_add_string link "$(r "$d/operstate")"
 		json_add_string speed "$(r "$d/speed")"
-		# speeds in Mb/s the port supports, from its link modes (needs ethtool)
-		json_add_string speeds "$(ethtool "$dev" 2>/dev/null |
-			sed -n '/Supported link modes:/,/:/{s/^.*modes://; p}' | grep -o '[0-9]*base' | sed 's/base//' | sort -nu | xargs)"
+		json_add_string speeds "$(nt_speeds "$dev")"
 		json_add_int rxq $#
 		json_add_string rps "$(ormask "$d"/queues/rx-*/rps_cpus)"
 		set -- "$d"/queues/tx-*

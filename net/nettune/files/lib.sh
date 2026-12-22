@@ -15,7 +15,21 @@ ct_tcp=net.netfilter.nf_conntrack_tcp_timeout_established"
 nt_sysctl() { echo "/proc/sys/$(echo "$1" | tr . /)"; }
 
 # the settings Apply uses, without those only LuCI reads (a change there needs no re-apply)
-nt_conf() { uci -q show nettune | grep -v '\.update_check='; }
+# and whether SQM is on while automatic flow control follows it
+nt_conf() {
+	uci -q show nettune | grep -v '\.update_check='
+	[ "$(uci -q get nettune.main.pause || echo auto)" = auto ] && nt_sqm && echo sqm
+	return 0
+}
+
+# an enabled SQM queue on any interface
+nt_sqm() { uci -q show sqm | grep -q "\.enabled='1'"; }
+
+# speeds in Mb/s port $1 supports, slowest first, from its link modes (needs ethtool)
+nt_speeds() {
+	ethtool "$1" 2>/dev/null | sed -n '/Supported link modes:/,/:/{s/^.*modes://; p}' |
+		grep -o '[0-9]*base' | sed 's/base//' | sort -nu | xargs
+}
 
 # physical Ethernet ports: have a driver and no DEVTYPE (wlan, dsa, bridge, vlan all set one)
 nt_ports() {

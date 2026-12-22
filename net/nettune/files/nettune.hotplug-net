@@ -8,5 +8,5 @@
 [ "$ACTION" = add ] && [ -f /var/run/nettune.applied ] || exit 0
 d=/sys/class/net/$INTERFACE
 { [ -e "$d/device/driver" ] && ! grep -qs '^DEVTYPE=' "$d/uevent"; } ||
-	uci -q get nettune.main.irq | grep -qE '^(pin|map)$' || exit 0
+	uci -q get nettune.main.irq | grep -qE '^(auto|pin|map)$' || exit 0
 NT_WHY="hotplug: $INTERFACE added" /etc/init.d/nettune reload

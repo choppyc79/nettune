@@ -121,6 +121,32 @@ nic_put() {
 	nic_set "$1" "$2" $want && nic="$nic $2=$3"
 }
 
+# $1=port $2=eee|pause|gro: its setting, with auto worked out for the port: EEE off where it can
+# do 2.5G or more (known to drop links there), pause off while SQM shapes; else as it was (keep).
+# Nothing while the port can't say what it can do (r8169 before it opens): its ifup asks again
+nic_want() {
+	local v
+	eval "v=\$$2"
+	[ "$v" = auto ] && case "$2" in
+		eee)
+			v=$(nt_speeds "$1")
+			[ -n "$v" ] || return 0
+			[ "${v##* }" -ge 2500 ] && v=off || v=keep ;;
+		pause) nt_sqm && v=off || v=keep ;;
+	esac
+	echo "$v"
+}
+
+# irq=auto: irqbalance where a port has hardware RSS, else each port interrupt on its own fast
+# core where the CPUs differ, else the router's own setup
+irq_auto() {
+	local dev
+	[ -x /etc/init.d/irqbalance ] && for dev in $(nt_ports); do
+		nt_rss "$dev" && echo irqbalance && return
+	done
+	[ "$(nt_fast | wc -l)" -lt "$(nt_cpus | wc -l)" ] && echo pin || echo off
+}
+
 # boot: lan can come up before the other ports have opened (r8169 attaches its PHY on open),
 # and EEE, pause and speed can't be set until then; wait up to 5s in all for the selected ports
 nic_wait() {
@@ -287,14 +313,14 @@ irq_back() {
 	r="$r irqbalance"
 }
 
-# $1=eee|pause|gro, none = all of them: the ports' "#nic" values
+# $1=eee|pause|gro, none = all of them  $2=port, none = all of them: their "#nic" values
 nic_back() {
-	local dev f v k=${1:-[a-z]*}
-	[ -n "$ETHTOOL" ] && grep -q "^#nic [^ ]* $k " "$STATE" || return 0
-	sed -n "s/^#nic \([^ ]* $k .*\)/\1/p" "$STATE" | while read -r dev f v; do
+	local dev f v k="${2:-[^ ]*} ${1:-[a-z]*}"
+	[ -n "$ETHTOOL" ] && grep -q "^#nic $k " "$STATE" || return 0
+	sed -n "s/^#nic \($k .*\)/\1/p" "$STATE" | while read -r dev f v; do
 		nic_set "$dev" "$f" $v
 	done
-	sed -i "/^#nic [^ ]* $k /d" "$STATE"
+	sed -i "/^#nic $k /d" "$STATE"
 	r="$r ${1:-nic-features}"
 }
 
@@ -312,8 +338,8 @@ load_config() {
 	config_get irq_pin main irq_pin fast
 	config_get irq_pin_cpus main irq_pin_cpus
 	config_get irq_map main irq_map
-	config_get eee main eee keep
-	config_get pause main pause keep
+	config_get eee main eee auto
+	config_get pause main pause auto
 	config_get gro main gro keep
 	config_get nic_ports main nic_ports
 	config_get link_speed main link_speed keep
@@ -323,6 +349,8 @@ load_config() {
 		config_get irq main irqbalance auto
 		[ "$irq" = on ] && irq=irqbalance
 	}
+	irq_log=$irq
+	[ "$irq" = auto ] && irq=$(irq_auto) && irq_pin=fast irq_log="auto($irq)"
 	case "$rfs_flows" in ''|*[!0-9]*) rfs_flows=128 ;; esac
 	case "$link_speed" in ''|*[!0-9]*) link_speed=keep ;; esac
 }
@@ -352,8 +380,7 @@ snap() {
 		esac
 		[ -n "$ETHTOOL" ] || continue
 		for f in eee pause gro; do
-			eval "i=\$$f"
-			case "$i" in on|off) echo "$f $(nic_get "$dev" "$f")" ;; esac
+			case "$(nic_want "$dev" "$f")" in on|off) echo "$f $(nic_get "$dev" "$f")" ;; esac
 		done
 		[ "$link_speed" = keep ] || adv_modes "$dev"
 	done
@@ -361,8 +388,8 @@ snap() {
 
 start_service() {
 	local governor steering rps rps_cpus xps xps_cpus rfs_flows packet_steering
-	local irq irq_pin irq_pin_cpus irq_map eee pause gro nic_ports link_speed
-	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist map j pinned nic ib net adv r up rss=0 c=0 n=0 k=0
+	local irq irq_log irq_pin irq_pin_cpus irq_map eee pause gro nic_ports link_speed
+	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist map j pinned nic ib net adv r up c=0 n=0 k=0
 
 	# one run at a time: boot, LuCI and the hotplug script can all ask for one
 	procd_lock
@@ -402,6 +429,12 @@ start_service() {
 	for dev in $(nt_ports); do
 		v=keep
 		case " ${nic_ports:-$dev} " in *" $dev "*) v=$link_speed ;; esac
+		# not a speed this port can do: leave it out; not known until it opens: ask at its ifup
+		if [ "$v" != keep ] && [ -n "$ETHTOOL" ]; then
+			i=$(nt_speeds "$dev")
+			[ -n "$i" ] || continue
+			case " $i " in *" $v "*) ;; *) v=keep ;; esac
+		fi
 		if [ "$v" != keep ]; then
 			link_set "$dev" "$v"
 			adv="$adv $dev=$v"
@@ -431,7 +464,7 @@ start_service() {
 		# auto: RPS stays off only where hardware RSS already has an RX queue per CPU;
 		# with fewer queues than CPUs (4 on an 8-core router) RPS spreads the rest
 		m=$rpsmask hw=
-		nt_rss "$dev" && hw=1 rss=1
+		nt_rss "$dev" && hw=1
 		case "$steering" in
 			off) m=0 ;;
 			auto) [ -n "$hw" ] && [ "$nq" -ge "$ncpu" ] && m=0 ;;
@@ -467,8 +500,8 @@ start_service() {
 		# NIC features, on the selected ports (none selected = all of them)
 		[ -n "$ETHTOOL" ] && case " ${nic_ports:-$dev} " in *" $dev "*)
 			for f in eee pause gro; do
-				eval "v=\$$f"
-				case "$v" in on|off) nic_put "$dev" "$f" "$v" ;; esac
+				v=$(nic_want "$dev" "$f")
+				case "$v" in on|off) nic_put "$dev" "$f" "$v" ;; keep) nic_back "$f" "$dev" ;; esac
 			done ;;
 		esac
 
@@ -480,7 +513,7 @@ start_service() {
 	# a port feature back to "Do not change" gets its value from before nettune back
 	for f in eee pause gro; do
 		eval "v=\$$f"
-		case "$v" in on|off) ;; *) nic_back "$f" ;; esac
+		case "$v" in on|off|auto) ;; *) nic_back "$f" ;; esac
 	done
 
 	for f in $NT_SYSCTL; do
@@ -488,9 +521,8 @@ start_service() {
 		sysctl_put "${f#*=}" "$v"
 	done
 
-	# irqbalance: auto = on when a port uses hardware RSS; pinning needs it off
+	# pinning needs irqbalance off
 	case "$irq" in
-		auto)       ib=$rss ;;
 		irqbalance) ib=1 ;;
 		pin|map|off) ib=0 ;;
 		*)          ib= ;;
@@ -506,12 +538,13 @@ start_service() {
 	{ echo "$up"; snap; } >"$SNAP"
 
 	logger -t nettune "${quiet:-started${NT_WHY:+ ($NT_WHY)}}: version=$(cat /usr/share/nettune/version 2>/dev/null) ports=$n governor=$governor steering=$steering rps=$rpsmask" \
-		"rfs=$c irq=$irq packet_steering=$packet_steering link_speed=$link_speed"
+		"rfs=$c irq=$irq_log packet_steering=$packet_steering link_speed=$link_speed"
 }
 
 # Save & Apply in LuCI (or reload_config) re-applies while the service is started
 service_triggers() {
-	procd_add_reload_trigger nettune
+	# sqm: automatic flow control follows it
+	procd_add_reload_trigger nettune sqm
 }
 
 # the same as start with one log line: Save & Apply, and the hotplug scripts (they set NT_WHY)
