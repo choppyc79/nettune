@@ -90,7 +90,19 @@ vm 'reload_config; sleep 2'
 eq 'update check alone: re-applies' "$(saved nettune.main.update_check=0)" 0
 eq 'packet steering keep: re-applies' "$(saved nettune.main.packet_steering=keep)" 1
 chk 'packet steering keep: OpenWrt setting back' '/etc/init.d/packet_steering enabled'
-vm 'NT_WHY=test /etc/init.d/nettune stop'
+# per interrupt: eth0's first two on CPU 1 and 0, by position; eth1 is not in the map
+b=/etc/hotplug.d/net/40-net-smp-affinity
+vm "echo 'echo ran >>/tmp/board' >$b"
+vm 'uci set nettune.main.irq=map; uci add_list nettune.main.irq_map=eth0=1,0; uci commit nettune; /etc/init.d/nettune restart; sleep 3'
+# shellcheck disable=SC2016
+eq 'irq map: eth0' "$(vm '. /usr/share/nettune/lib.sh; for i in $(nt_irqs eth0 | head -n 2); do cat /proc/irq/$i/smp_affinity_list; done | xargs')" '1 0'
+chk 'irq map: only eth0 pinned' 'logread -e nettune | grep "eth0: " | tail -n 1 | grep -q "irq=1,0" && ! logread -e nettune | grep "eth1: " | tail -n 1 | grep -q irq='
+vm 'ip link add nt0 type bridge; sleep 3; ip link del nt0'
+chk 'irq map: board script masked' "[ -c $b ] && [ ! -e /tmp/board ]"
+eq 'irq map: rpcd positions' "$(vm "ubus call luci.nettune status | jsonfilter -e '@.ports[0].irqs[0,1].pos' | xargs")" '1 2'
+vm 'NT_WHY=test /etc/init.d/nettune stop; ip link add nt0 type bridge; sleep 3; ip link del nt0'
+chk 'restore: board script back in use' "[ -f $b ] && grep -q ran $b && [ -s /tmp/board ]"
+vm "rm -f $b /tmp/board; /etc/init.d/nettune start; sleep 3; NT_WHY=test /etc/init.d/nettune stop"
 chk 'restore' '[ ! -f /var/run/nettune.applied ] && [ ! -f /etc/nettune.state ] && logread -e nettune | tail -n 1 | grep -q "stopped (test)"'
 [ $n = 0 ] || vm 'logread -e nettune' | tail -n 20
 echo "$REL: $n failed"
