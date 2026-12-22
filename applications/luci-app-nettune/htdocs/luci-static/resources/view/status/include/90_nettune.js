@@ -16,7 +16,7 @@ return baseclass.extend({
 
 		return E('div', { 'class': 'alert-message notice' }, [
 			_('nettune %s is out, %s is installed.').format(u.latest, u.installed), ' ',
-			E('a', { 'href': L.url('admin/network/nettune/advanced') }, _('Update on the Advanced tab'))
+			E('a', { 'href': L.url('admin/network/nettune/advanced') }, _('Update on the Updates & logs tab'))
 		]);
 	}
 });

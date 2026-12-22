@@ -32,7 +32,7 @@
 	},
 
 	"admin/network/nettune/advanced": {
-		"title": "Advanced",
+		"title": "Updates & logs",
 		"order": 30,
 		"action": {
 			"type": "view",

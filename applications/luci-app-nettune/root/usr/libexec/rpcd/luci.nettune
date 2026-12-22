@@ -21,6 +21,9 @@ INIT=/etc/init.d/nettune
 r() { cat "$1" 2>/dev/null; }
 yn() { "$@" >/dev/null 2>&1 && echo 1 || echo 0; }
 
+# settings saved since the last apply, while tuning is applied
+pending() { [ -f /var/run/nettune.applied ] && [ "$(nt_conf)" != "$(r /var/run/nettune.conf)" ]; }
+
 # an enabled SQM queue on any interface
 sqm_on() { uci -q show sqm | grep -q "\.enabled='1'"; }
 
@@ -51,9 +54,11 @@ status() {
 
 	json_add_string version "$cur"
 	json_add_boolean applied "$(yn [ -f /var/run/nettune.applied ])"
+	json_add_boolean pending "$(yn pending)"
 	json_add_boolean boot "$(yn "$INIT" enabled)"
 	json_add_string governor "$(r "$NT_CPU/cpu0/cpufreq/scaling_governor")"
 	json_add_string governors "$(r "$NT_CPU/cpu0/cpufreq/scaling_available_governors")"
+	json_add_string steering "$(uci -q get nettune.main.steering || echo auto)"
 	json_add_string packet_steering "$(uci -q get network.globals.packet_steering)"
 	json_add_string irqbalance "$irq"
 	json_add_string flow "$flow"
