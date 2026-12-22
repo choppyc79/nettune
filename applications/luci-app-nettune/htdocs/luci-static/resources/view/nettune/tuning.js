@@ -225,8 +225,8 @@ return view.extend({
 			.sort((a, b) => a - b);
 
 		o = s.taboption('nic', form.ListValue, 'link_speed', _('Link speed'),
-			_('Holds the port at this speed, e.g. a 2.5G port at 1 Gb/s. The link drops for a moment when this changes.'));
-		o.value('keep', _('Do not change'));
+			_('Automatic uses the fastest speed both ends support, port by port. A fixed speed can steady an unstable link, e.g. a 2.5G port held at 1 Gb/s, but the link stays down if the other end does not support it.'));
+		o.value('keep', _('Automatic (recommended)'));
 		(speeds.length ? speeds : [ 10, 100, 1000, 2500, 5000, 10000 ]).forEach(v => o.value(String(v), mbps(v)));
 		o.default = 'keep';
 
