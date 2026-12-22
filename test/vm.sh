@@ -116,10 +116,45 @@ eq 'port opened later: re-applies' "$(events 'ifdown wan; ifdown wan6; sleep 2; 
 # shellcheck disable=SC2016
 eq 'ifup, masks lost: re-applies' "$(events 'for q in /sys/class/net/eth1/queues/tx-*/xps_cpus; do echo 0 >$q; done; ifup wan')" 1
 chk 'ifup, masks lost: xps back on eth1' "p=eth1; $xps"
+# automatic choices, with a stand-in ethtool (eth1 can do 2.5G, eth0 1G) and a slow and a fast CPU
+vm 'cat >/usr/sbin/ethtool; chmod +x /usr/sbin/ethtool' <<'EOF'
+#!/bin/sh
+case "$1" in
+	--show-eee) echo "EEE status: $(cat "/tmp/eee.$2" 2>/dev/null || echo enabled)" ;;
+	--set-eee) if [ "$4" = off ]; then echo disabled; else echo enabled; fi >"/tmp/eee.$2" ;;
+	-a) p=$(cat "/tmp/pause.$2" 2>/dev/null || echo on); printf 'RX:\t%s\nTX:\t%s\n' "$p" "$p" ;;
+	-A) echo "$4" >"/tmp/pause.$2" ;;
+	-*) ;;
+	*) m='100baseT/Full 1000baseT/Full'; [ "$1" = eth1 ] && m="$m 2500baseT/X"
+		printf '\tSupported link modes:   %s\n\tSupported pause frame use: No\n' "$m" ;;
+esac
+EOF
+vm 'mkdir -p /tmp/cpu/cpu0 /tmp/cpu/cpu1; echo 400 >/tmp/cpu/cpu0/cpu_capacity; echo 1024 >/tmp/cpu/cpu1/cpu_capacity
+	sed -i "s|^NT_CPU=.*|NT_CPU=/tmp/cpu|" /usr/share/nettune/lib.sh
+	uci set nettune.main.irq=auto; uci set nettune.main.eee=auto; uci set nettune.main.pause=auto; uci commit nettune
+	reload_config; /etc/init.d/nettune restart; sleep 3'
+nic() { vm "for p in eth0 eth1; do ethtool $1 \$p; done | awk '/$2/ { print \$NF }' | xargs"; }
+eq 'auto eee: off on the 2.5G port only' "$(nic --show-eee EEE)" 'enabled disabled'
+eq 'auto pause: left alone without SQM' "$(nic -a RX)" 'on on'
+chk 'auto irq: pin' 'logread -e nettune | tail -n 1 | grep -qF "irq=auto(pin)"'
+# shellcheck disable=SC2016
+eq 'auto irq: all on the fast core' "$(vm '. /usr/share/nettune/lib.sh; for i in $(nt_irqs eth0) $(nt_irqs eth1); do cat /proc/irq/$i/smp_affinity_list 2>/dev/null; done | sort -u | xargs')" 1
+eq 'auto, nothing changed: re-applies' "$(events 'ip link add nt0 type bridge; sleep 1; ip link del nt0; ifup wan')" 0
+vm "printf \"config queue 'eth1'\n\toption enabled '0'\n\" >/etc/config/sqm; reload_config; sleep 1
+	uci set sqm.eth1.enabled=1; uci commit sqm; reload_config; sleep 6"
+eq 'auto pause: off with SQM on' "$(nic -a RX)" 'off off'
+vm 'uci set sqm.eth1.enabled=0; uci commit sqm; reload_config; sleep 6'
+eq 'auto pause: back with SQM off' "$(nic -a RX)" 'on on'
+vm 'uci set nettune.main.link_speed=2500; uci commit nettune; /etc/init.d/nettune restart; sleep 3'
+eq 'fixed speed: only on the port that can do it' "$(vm "uci show network | sed -n \"s/.*\\.speed='\\(.*\\)'/\\1/p\" | xargs; sed -n 's/^#link \\([^ ]*\\) .*/\\1/p' /etc/nettune.state | xargs")" "2500
+eth1"
+vm 'uci set nettune.main.link_speed=keep; uci set nettune.main.irq=map; uci commit nettune; /etc/init.d/nettune restart; sleep 3'
+chk 'automatic speed: limit removed' '! uci show network | grep -q "\.speed="'
 vm 'NT_WHY=test /etc/init.d/nettune stop; ip link add nt0 type bridge; sleep 3; ip link del nt0'
 chk 'restore: board script back in use' "[ -f $b ] && grep -q ran $b && [ -s /tmp/board ]"
 vm "rm -f $b /tmp/board; /etc/init.d/nettune start; sleep 3; NT_WHY=test /etc/init.d/nettune stop"
 chk 'restore' '[ ! -f /var/run/nettune.applied ] && [ ! -f /etc/nettune.state ] && logread -e nettune | tail -n 1 | grep -q "stopped (test)"'
+eq 'restore: eee back on' "$(nic --show-eee EEE)" 'enabled enabled'
 [ $n = 0 ] || vm 'logread -e nettune' | tail -n 20
 echo "$REL: $n failed"
 exit $n
