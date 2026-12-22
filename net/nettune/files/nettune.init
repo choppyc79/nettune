@@ -44,9 +44,6 @@ managed() { grep -qx "m_$1=1" "$STATE" && sed -i "/^m_$1=1\$/d" "$STATE"; }
 # $1=key: a value from the snapshot
 st() { sed -n "s/^$1=//p" "$STATE" | tr -d "'"; }
 
-# the settings Apply used, without those only LuCI reads (a change there needs no re-apply)
-conf() { uci -q show nettune | grep -v '\.update_check='; }
-
 # $1=config.section.option  $2=value ('' = was unset)
 uci_put() {
 	[ "$(uci -q get "$1")" = "$2" ] && return 0
@@ -465,7 +462,7 @@ start_service() {
 	else
 		irq_back
 	fi
-	conf >"$CONF"
+	nt_conf >"$CONF"
 
 	logger -t nettune "${quiet:-started${NT_WHY:+ ($NT_WHY)}}: version=$(cat /usr/share/nettune/version 2>/dev/null) ports=$n governor=$governor steering=$steering rps=$rpsmask" \
 		"rfs=$c irq=$irq packet_steering=$packet_steering link_speed=$link_speed"
@@ -479,7 +476,7 @@ service_triggers() {
 # the same as start with one log line: Save & Apply, and the hotplug scripts (they set NT_WHY)
 reload_service() {
 	# Save & Apply that changed nothing tuning uses (e.g. only the update check)
-	[ -n "$NT_WHY" ] || [ "$(conf)" != "$(cat "$CONF" 2>/dev/null)" ] || return 0
+	[ -n "$NT_WHY" ] || [ "$(nt_conf)" != "$(cat "$CONF" 2>/dev/null)" ] || return 0
 	# a hotplug re-apply queued behind a Restore must not undo it
 	[ -n "$NT_WHY" ] && [ -e "$OFF" ] && return 0
 	quiet="re-applied (${NT_WHY:-config changed})"

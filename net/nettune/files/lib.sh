@@ -14,6 +14,9 @@ ct_tcp=net.netfilter.nf_conntrack_tcp_timeout_established"
 # sysctl key -> its file
 nt_sysctl() { echo "/proc/sys/$(echo "$1" | tr . /)"; }
 
+# the settings Apply uses, without those only LuCI reads (a change there needs no re-apply)
+nt_conf() { uci -q show nettune | grep -v '\.update_check='; }
+
 # physical Ethernet ports: have a driver and no DEVTYPE (wlan, dsa, bridge, vlan all set one)
 nt_ports() {
 	local d
