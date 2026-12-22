@@ -12,6 +12,7 @@ STATE=/etc/nettune.state
 LIVE=/var/run/nettune.applied
 OFF=/var/run/nettune.restored
 CONF=/var/run/nettune.conf
+SNAP=/var/run/nettune.snap
 ETHTOOL=$(command -v ethtool)
 
 on() { [ -x "/etc/init.d/$1" ] && "/etc/init.d/$1" enabled && echo 1 || echo 0; }
@@ -170,6 +171,12 @@ link_back() {
 	net=1
 }
 
+# $1=port: the speeds it advertises, as "1000base" lines
+adv_modes() {
+	"$ETHTOOL" "$1" 2>/dev/null | sed -n '/Advertised link modes/,/Advertised pause/p' |
+		grep -o '[0-9]*base' | sort -u
+}
+
 # $1=port $2=speed in Mb/s ('-' = every speed it supports): set what the PHY advertises with
 # ethtool where netifd's setting has not reached it (seen on r8169), only if it differs, as
 # this re-negotiates the link
@@ -182,8 +189,7 @@ link_adv() {
 			sed -n '/Supported link modes/,/Supported pause/p' | grep -o '[0-9]*base[^ ]*' | sed 's/$/ on/') ||
 			"$ETHTOOL" -s "$1" autoneg on
 	else
-		[ "$("$ETHTOOL" "$1" 2>/dev/null | sed -n '/Advertised link modes/,/Advertised pause/p' |
-			grep -o '[0-9]*base' | sort -u)" = "${2}base" ] ||
+		[ "$(adv_modes "$1")" = "${2}base" ] ||
 			"$ETHTOOL" -s "$1" speed "$2" duplex full autoneg on
 	fi >/dev/null 2>&1
 }
@@ -321,10 +327,42 @@ load_config() {
 	case "$link_speed" in ''|*[!0-9]*) link_speed=keep ;; esac
 }
 
+# which ports are open. start records this from before it sets them, so one that opens
+# meanwhile counts as changed and its ifup re-applies
+ups() {
+	local dev
+	for dev in $(nt_ports); do echo "$dev up=$(($(cat "/sys/class/net/$dev/flags") & 1))"; done
+}
+
+# what start sets, as it is now (needs load_config). Recorded after each apply, so a hotplug
+# event re-applies only when it differs: a port appeared or opened, or a script reset something
+snap() {
+	local dev d f i
+	grep -s . "$NT_CPU"/cpu*/cpufreq/scaling_governor
+	for f in x=net.core.rps_sock_flow_entries $NT_SYSCTL; do
+		cat "$(nt_sysctl "${f#*=}")" 2>/dev/null
+	done
+	[ -x /etc/init.d/irqbalance ] && echo irqbalance
+	for dev in $(nt_ports); do
+		d=/sys/class/net/$dev
+		echo "$dev"
+		grep -s . "$d"/queues/rx-*/rps_cpus "$d"/queues/rx-*/rps_flow_cnt "$d"/queues/tx-*/xps_cpus
+		case "$irq" in pin|map)
+			for i in $(nt_irqs "$dev"); do echo "$i $(cat "/proc/irq/$i/smp_affinity_list" 2>/dev/null)"; done ;;
+		esac
+		[ -n "$ETHTOOL" ] || continue
+		for f in eee pause gro; do
+			eval "i=\$$f"
+			case "$i" in on|off) echo "$f $(nic_get "$dev" "$f")" ;; esac
+		done
+		[ "$link_speed" = keep ] || adv_modes "$dev"
+	done
+}
+
 start_service() {
 	local governor steering rps rps_cpus xps xps_cpus rfs_flows packet_steering
 	local irq irq_pin irq_pin_cpus irq_map eee pause gro nic_ports link_speed
-	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist map j pinned nic ib net adv r rss=0 c=0 n=0 k=0
+	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist map j pinned nic ib net adv r up rss=0 c=0 n=0 k=0
 
 	# one run at a time: boot, LuCI and the hotplug script can all ask for one
 	procd_lock
@@ -379,9 +417,11 @@ start_service() {
 
 	# truncated, never removed: the hotplug scripts go by whether it exists
 	irq_reset
-	case "$irq" in pin|map) board_irq 1 ;; *) board_irq 0 ;; esac
+	# irqbalance stops first, or it could move an interrupt just after it is pinned
+	case "$irq" in pin|map) board_irq 1; svc irqbalance 0 ;; *) board_irq 0 ;; esac
 	: >"$LIVE"
 	rm -f "$OFF"
+	up=$(ups)
 
 	for dev in $(nt_ports); do
 		d=/sys/class/net/$dev
@@ -463,6 +503,7 @@ start_service() {
 		irq_back
 	fi
 	nt_conf >"$CONF"
+	{ echo "$up"; snap; } >"$SNAP"
 
 	logger -t nettune "${quiet:-started${NT_WHY:+ ($NT_WHY)}}: version=$(cat /usr/share/nettune/version 2>/dev/null) ports=$n governor=$governor steering=$steering rps=$rpsmask" \
 		"rfs=$c irq=$irq packet_steering=$packet_steering link_speed=$link_speed"
@@ -475,10 +516,13 @@ service_triggers() {
 
 # the same as start with one log line: Save & Apply, and the hotplug scripts (they set NT_WHY)
 reload_service() {
-	# Save & Apply that changed nothing tuning uses (e.g. only the update check)
-	[ -n "$NT_WHY" ] || [ "$(nt_conf)" != "$(cat "$CONF" 2>/dev/null)" ] || return 0
+	procd_lock
+	load_config
 	# a hotplug re-apply queued behind a Restore must not undo it
 	[ -n "$NT_WHY" ] && [ -e "$OFF" ] && return 0
+	# nothing to do: no setting the tuning uses was saved and, on a hotplug event, all still in place
+	[ "$(nt_conf)" = "$(cat "$CONF" 2>/dev/null)" ] &&
+		{ [ -z "$NT_WHY" ] || [ "$(ups; snap)" = "$(cat "$SNAP" 2>/dev/null)" ]; } && return 0
 	quiet="re-applied (${NT_WHY:-config changed})"
 	start
 }
@@ -504,7 +548,7 @@ stop_service() {
 	procd_lock
 	irq_reset
 	board_irq 0
-	rm -f "$LIVE" "$CONF"
+	rm -f "$LIVE" "$CONF" "$SNAP"
 	: >"$OFF"
 
 	# queues back to kernel defaults; OpenWrt's packet steering re-applies its own below

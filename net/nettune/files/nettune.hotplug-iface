@@ -3,8 +3,9 @@
 # single port on routers without a bridge; any interface where there is no lan) instead of
 # waiting for the rc.d queue to reach S99nettune. Only while nettune is enabled at boot and has
 # neither been applied nor restored since the boot.
-# Once applied, re-apply on each later ifup: drivers such as r8169 and stmmac request their
-# interrupts only when the port opens, so a port brought up after lan had nothing to pin yet.
+# Once applied, each later ifup re-applies if anything has changed: drivers such as r8169 and
+# stmmac request their interrupts only when the port opens, so a port brought up after lan had
+# nothing to pin yet.
 
 [ "$ACTION" = ifup ] || exit 0
 if [ -e /var/run/nettune.applied ]; then

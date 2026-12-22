@@ -2,7 +2,8 @@
 # /etc/hotplug.d/net/99-nettune - re-apply when a network device appears: a new port needs its
 # settings, and scripts earlier in this directory can undo them on every one of these events
 # (rockchip's 40-net-smp-affinity, masked by nettune while it sets the interrupts itself). Other
-# devices (wlan, bridges, VLANs, ppp) only matter while nettune sets interrupts.
+# devices (wlan, bridges, VLANs, ppp) only matter while nettune sets interrupts. reload does
+# nothing when all is still as nettune set it, e.g. for a pppoe-wan that keeps reconnecting.
 
 [ "$ACTION" = add ] && [ -f /var/run/nettune.applied ] || exit 0
 d=/sys/class/net/$INTERFACE
