@@ -74,6 +74,12 @@ for p in eth0 eth1; do
 	chk "on: xps on $p" "p=$p; $xps"
 done
 chk 'rpcd status' 'ubus call luci.nettune status | jsonfilter -e @ >/dev/null'
+st() { vm "ubus call luci.nettune status | jsonfilter -e '@.$1'"; }
+eq 'nothing pending' "$(st pending)" false
+vm 'uci set nettune.main.rfs_flows=1024; uci commit nettune'
+eq 'saved but not applied: pending' "$(st pending)" true
+vm '/etc/init.d/nettune restart; sleep 3'
+eq 'applied: no longer pending' "$(st pending)" false
 c=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/cgi-bin/luci/)
 case "$c" in 403) c=200 ;; esac
 eq 'luci http' "$c" 200
