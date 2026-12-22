@@ -1,0 +1,978 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: nettune\n"
+"PO-Revision-Date: 2026-12-22 23:27+0800\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: zh_Hans\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:73
+msgid "\"nettune %s\" failed: %s"
+msgstr "“nettune %s”失败：%s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:128
+msgid "%s (%s, %d RX / %d TX)"
+msgstr "%s（%s，%d 个 RX / %d 个 TX）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:127
+msgid "%s (%s, %d RX / %d TX, hardware RSS)"
+msgstr "%s（%s，%d 个 RX / %d 个 TX，硬件 RSS）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:30
+msgid "%s (%s, now %s)"
+msgstr "%s（%s，当前 %s）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:198
+msgid "%s (IRQ %d)"
+msgstr "%s（IRQ %d）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:102
+msgid "%s Allowed: %d to %d. Leave blank for the router's own value."
+msgstr "%s允许范围：%d 到 %d。留空则使用路由器自身的值。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:193
+msgid "%s RX / %s TX queues"
+msgstr "%s 个 RX / %s 个 TX 队列"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:283
+msgid "%s flows per queue"
+msgstr "每队列 %s 条流"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:259
+msgid "*: IRQ set to more CPUs than it runs on"
+msgstr "*：IRQ 被设置到多于实际运行它的 CPU"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:71
+msgid "All CPUs (%s)"
+msgstr "所有 CPU（%s）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:17
+msgid "An update is already running"
+msgstr "已有更新正在运行"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:351
+msgid "Applied"
+msgstr "已应用"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:336
+msgid "Apply"
+msgstr "应用"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:87
+msgid "Apply now"
+msgstr "立即应用"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:176
+msgid ""
+"Asks GitHub once per login and shows a notice on Status > Overview and every "
+"nettune page."
+msgstr ""
+"每次登录时向 GitHub 查询一次，并在“状态 > 概览”和每个 nettune 页面上显示提"
+"示。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:12
+msgid "Automatic"
+msgstr "自动"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:134
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:172
+msgid "Automatic (recommended)"
+msgstr "自动（推荐）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:297
+msgid "Backlog queue length"
+msgstr "积压队列长度"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:176
+msgid "Balance automatically (irqbalance)"
+msgstr "自动平衡（irqbalance）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:21
+msgid "Board"
+msgstr "设备型号"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:274
+msgid "Busy"
+msgstr "繁忙"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+msgid "CPU"
+msgstr "CPU"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:63
+msgid "CPU %d"
+msgstr "CPU %d"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:63
+msgid "CPU %d · %s"
+msgstr "CPU %d · %s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:61
+msgid "CPU %d · %s GHz"
+msgstr "CPU %d · %s GHz"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:61
+msgid "CPU %d · %s GHz · %s"
+msgstr "CPU %d · %s GHz · %s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:253
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:272
+msgid "CPU %s"
+msgstr "CPU %s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:116
+msgid "CPU & interrupts"
+msgstr "CPU 与中断"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+msgid "CPU cores"
+msgstr "CPU 核心"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:353
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:149
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:156
+msgid "CPU governor"
+msgstr "CPU 调频策略"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:78
+msgid "CPUs"
+msgstr "CPU"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:140
+msgid "CPUs that handle incoming packets."
+msgstr "处理入站数据包的 CPU。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:143
+msgid ""
+"CPUs that handle outgoing packets. Only used on ports with more than one TX "
+"queue."
+msgstr "处理出站数据包的 CPU。仅用于具有多个 TX 队列的网口。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:60
+msgid "Changes"
+msgstr "变更记录"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:175
+msgid "Check for updates"
+msgstr "检查更新"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:50
+msgid "Check now"
+msgstr "立即检查"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:174
+msgid "Choose a CPU for each port"
+msgstr "为每个网口选择 CPU"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:73
+msgid "Choose..."
+msgstr "选择……"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:303
+msgid "Config & kernel limits"
+msgstr "配置与内核限制"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:264
+msgid "Connection table size"
+msgstr "连接表大小"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:118
+msgid "Connections"
+msgstr "连接"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:77
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:78
+msgid "Copied."
+msgstr "已复制。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:82
+msgid "Copy"
+msgstr "复制"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:18
+msgid "Could not read the latest version from GitHub"
+msgstr "无法从 GitHub 读取最新版本"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:109
+msgid "Could not read the latest version from GitHub."
+msgstr "无法从 GitHub 读取最新版本。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:325
+msgid ""
+"Could not read the status from luci.nettune, so CPUs, ports and port "
+"features may be missing below. Saved settings still apply."
+msgstr ""
+"无法从 luci.nettune 读取状态，因此下面的 CPU、网口和网口特性可能缺失。已保存"
+"的设置仍会应用。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:378
+msgid "Could not read the status from luci.nettune."
+msgstr "无法从 luci.nettune 读取状态。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:383
+msgid "Could not run /usr/sbin/nettune-status."
+msgstr "无法运行 /usr/sbin/nettune-status。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+msgid "Current"
+msgstr "当前"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:14
+msgid "Default"
+msgstr "默认"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:123
+msgid "Detected ports"
+msgstr "检测到的网口"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:382
+msgid "Diagnostics"
+msgstr "诊断"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:339
+msgid "Disable at boot"
+msgstr "禁用开机启动"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:352
+msgid "Disabled"
+msgstr "已禁用"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:91
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:152
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:238
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:290
+msgid "Do not change"
+msgstr "不更改"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:272
+msgid "Efficiency"
+msgstr "能效核"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:340
+msgid "Enable at boot"
+msgstr "启用开机启动"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:352
+msgid "Enabled"
+msgstr "已启用"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:243
+msgid "Energy Efficient Ethernet"
+msgstr "节能以太网（EEE）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:119
+msgid "Expert"
+msgstr "专家"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:15
+msgid "Failed to apply nettune: %s"
+msgstr "应用 nettune 失败：%s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:18
+msgid "Failed to disable nettune at boot: %s"
+msgstr "禁用 nettune 开机启动失败：%s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:17
+msgid "Failed to enable nettune at boot: %s"
+msgstr "启用 nettune 开机启动失败：%s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:16
+msgid "Failed to turn off and restore nettune: %s"
+msgstr "关闭并恢复 nettune 失败：%s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:272
+msgid "Fast"
+msgstr "性能核"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:72
+msgid "Fast cores only (%s)"
+msgstr "仅性能核（%s）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:72
+msgid "Fast cores only (all cores are the same here)"
+msgstr "仅性能核（此设备的所有核心相同）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:22
+msgid "Firmware"
+msgstr "固件"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:245
+msgid "Flow control (pause frames)"
+msgstr "流量控制（PAUSE 帧）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:29
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:356
+msgid "Flow offloading"
+msgstr "流量卸载"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:358
+msgid "Flow offloading: %s"
+msgstr "流量卸载：%s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:209
+msgid "Flows"
+msgstr "流数"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+msgid "Governor"
+msgstr "调频策略"
+
+#: applications/luci-app-nettune/root/usr/share/rpcd/acl.d/luci-app-nettune.json:3
+msgid "Grant access to nettune"
+msgstr "授予 nettune 访问权限"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:18
+msgid "Hardware"
+msgstr "硬件"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:237
+msgid ""
+"Holds the port at this speed, e.g. a 2.5G port at 1 Gb/s. The link drops for "
+"a moment when this changes."
+msgstr ""
+"将网口保持在此速率，例如将 2.5G 网口保持为 1 Gb/s。更改时链路会短暂中断。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:150
+msgid ""
+"How CPU speed is managed. Performance is steadiest for network traffic. Now: "
+"%s."
+msgstr "管理 CPU 频率的方式。性能模式对网络流量最稳定。当前：%s。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:112
+msgid "How nettune tunes this router. The defaults suit most routers."
+msgstr "nettune 如何调优此路由器。默认值适合大多数路由器。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:180
+msgid "IRQ %s: set to CPU %s, handled on CPU %s"
+msgstr "IRQ %s：设置为 CPU %s，实际由 CPU %s 处理"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:254
+msgid "IRQs"
+msgstr "IRQ"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:211
+msgid "IRQs (%d)"
+msgstr "IRQ（%d）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:250
+msgid "Install ethtool for EEE, flow control, GRO and real port speeds."
+msgstr "安装 ethtool 以使用 EEE、流量控制、GRO 和真实网口速率。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:41
+msgid "Installed"
+msgstr "已安装"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:43
+msgid "Installed with"
+msgstr "安装方式"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:189
+msgid "Interrupt CPUs"
+msgstr "中断 CPU"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:221
+msgid "Interrupts"
+msgstr "中断"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:288
+msgid ""
+"It overwrites nettune's steering on network changes, so leave it off while "
+"nettune steers."
+msgstr ""
+"它会在网络变化时覆盖 nettune 的分流设置，因此在 nettune 进行分流时应保持关"
+"闭。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:298
+msgid "Item"
+msgstr "项目"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:295
+msgid ""
+"Joins received packets to save CPU. Best left on. Applies to the ports "
+"selected on the Ports tab."
+msgstr ""
+"合并接收的数据包以节省 CPU。最好保持开启。应用于“网口”选项卡中选择的网口。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:270
+msgid ""
+"Keeps a connection on the CPU running its program. Only helps traffic that "
+"ends on the router (VPN, proxy, file sharing)."
+msgstr ""
+"让连接保持在运行其程序的 CPU 上。仅有助于终止于路由器本身的流量（VPN、代理、"
+"文件共享）。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:23
+msgid "Kernel"
+msgstr "内核"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:308
+msgid "Kernel setting"
+msgstr "内核设置"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:42
+msgid "Latest on GitHub"
+msgstr "GitHub 最新版本"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:180
+msgid "Leave as they are"
+msgstr "保持现状"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:246
+msgid ""
+"Lets the other end pause traffic, which can work against QoS/SQM. The link "
+"drops for a moment when this changes."
+msgstr "允许对端暂停流量，这可能与 QoS/SQM 相冲突。更改时链路会短暂中断。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:272
+msgid "Light (default)"
+msgstr "轻度（默认）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:236
+msgid "Link speed"
+msgstr "链路速率"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:25
+msgid "Load average"
+msgstr "平均负载"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:191
+msgid "Log"
+msgstr "日志"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+msgid "Max"
+msgstr "最大"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:273
+msgid "Medium"
+msgstr "中等"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:304
+msgid "Microseconds per network poll round."
+msgstr "每轮网络轮询的微秒数。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:249
+msgid "More features"
+msgstr "更多特性"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:265
+msgid "Most connections tracked at once; new ones are dropped when it is full."
+msgstr "可同时跟踪的最大连接数；连接表满时新连接会被丢弃。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:157
+msgid "No CPU frequency scaling on this device, so nothing to set."
+msgstr "此设备不支持 CPU 频率调节，因此没有可设置项。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:117
+msgid "No answer from nettune."
+msgstr "nettune 没有响应。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:92
+msgid "No nettune lines in the system log yet."
+msgstr "系统日志中还没有 nettune 记录。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:247
+msgid "No ports found."
+msgstr "未找到网口。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:212
+msgid "None found"
+msgstr "未找到"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:223
+msgid "None found. Some drivers only show them once the port has been up."
+msgstr "未找到。某些驱动只在网口启用后才会显示中断。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:351
+msgid "Not applied"
+msgstr "未应用"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:353
+msgid "Not available"
+msgstr "不可用"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:42
+msgid "Not checked"
+msgstr "未检查"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:47
+msgid "Not installed"
+msgstr "未安装"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:256
+msgid "Number: IRQs handled on that CPU (darker = more)"
+msgstr "数字：由该 CPU 处理的 IRQ 数（颜色越深越多）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:12
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:14
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:16
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:93
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:136
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:271
+msgid "Off"
+msgstr "关闭"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:12
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:14
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:354
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:92
+msgid "On"
+msgstr "开启"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:135
+msgid "On for every port"
+msgstr "对每个网口开启"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:14
+msgid "On, all CPUs"
+msgstr "开启，所有 CPU"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:287
+msgid "OpenWrt's own packet steering"
+msgstr "OpenWrt 自身的数据包分流"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:354
+msgid "OpenWrt: %s"
+msgstr "OpenWrt：%s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:304
+msgid "Option"
+msgstr "选项"
+
+#: applications/luci-app-nettune/root/usr/share/luci/menu.d/luci-app-nettune.json:17
+msgid "Overview"
+msgstr "概览"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:28
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:354
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:115
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:132
+msgid "Packet steering"
+msgstr "数据包分流"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:298
+msgid "Packets a CPU may queue before dropping."
+msgstr "CPU 在丢弃前可排队的数据包数。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:301
+msgid "Packets per network poll round."
+msgstr "每轮网络轮询处理的数据包数。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:300
+msgid "Packets per poll round"
+msgstr "每轮轮询的数据包数"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:164
+msgid "Pick the CPU for each interrupt. Give each busy port its own fast core."
+msgstr "为每个中断选择 CPU。给每个繁忙网口分配独立的性能核。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:303
+msgid "Poll round time limit"
+msgstr "轮询周期时间限制"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:252
+msgid "Port"
+msgstr "网口"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:171
+msgid "Port interrupts"
+msgstr "网口中断"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:163
+msgid ""
+"Port interrupts take turns over the CPUs below. Fast cores are the usual "
+"pick."
+msgstr "网口中断在下面选择的 CPU 之间轮流分配。通常选择性能核。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:302
+msgid "Port queues & IRQs"
+msgstr "网口队列与 IRQ"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:117
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:228
+msgid "Ports"
+msgstr "网口"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:229
+msgid "Ports the settings below apply to. None selected: all ports."
+msgstr "以下设置应用的网口。未选择任何网口时应用于全部网口。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:209
+msgid "Queue"
+msgstr "队列"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:257
+msgid "R: in an RPS mask"
+msgstr "R：包含在 RPS 掩码中"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:209
+msgid "RPS CPUs"
+msgstr "RPS CPU"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:336
+msgid "Re-apply"
+msgstr "重新应用"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:139
+msgid "Receive CPUs (RPS)"
+msgstr "接收 CPU（RPS）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:269
+msgid "Receive flow steering (RFS)"
+msgstr "接收流导向（RFS）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:294
+msgid "Receive offload (GRO)"
+msgstr "接收卸载（GRO）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:341
+msgid "Refresh"
+msgstr "刷新"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:144
+msgid "Reload the page"
+msgstr "重新加载页面"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:297
+msgid "Router & services"
+msgstr "路由器与服务"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:45
+msgid "Running"
+msgstr "运行中"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:362
+msgid ""
+"SQM is on with hardware flow offloading: offloaded flows bypass SQM, so it "
+"cannot shape them. Turn offloading off under Network > Firewall for SQM to "
+"work."
+msgstr ""
+"SQM 已开启且启用了硬件流量卸载：被卸载的流量会绕过 SQM，因此 SQM 无法对其整"
+"形。若要使 SQM 生效，请在“网络 > 防火墙”中关闭流量卸载。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:363
+msgid ""
+"SQM is on with software flow offloading: offloaded flows skip part of the "
+"stack and can make SQM shape less accurately. If bufferbloat tests get "
+"worse, turn offloading off under Network > Firewall."
+msgstr ""
+"SQM 已开启且启用了软件流量卸载：被卸载的流量会跳过部分网络协议栈，可能降低 "
+"SQM 整形的准确性。如果缓冲膨胀测试结果变差，请在“网络 > 防火墙”中关闭流量卸"
+"载。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:244
+msgid ""
+"Saves a little power, but can cause delay or link drops on some 2.5G ports; "
+"turn it off there. The link drops for a moment when this changes."
+msgstr ""
+"可节省少量电能，但在某些 2.5G 网口上可能导致延迟或断链；在这些网口上应关闭。"
+"更改时链路会短暂中断。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:256
+msgid "Seconds to remember a UDP connection with no reply yet."
+msgstr "记住尚未收到回复的 UDP 连接的秒数。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:262
+msgid "Seconds to remember an idle TCP connection."
+msgstr "记住空闲 TCP 连接的秒数。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:259
+msgid "Seconds to remember an idle game, call or VPN."
+msgstr "记住空闲游戏、通话或 VPN 连接的秒数。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:142
+msgid "Send CPUs (XPS)"
+msgstr "发送 CPU（XPS）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:299
+msgid "Service"
+msgstr "服务"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:173
+msgid "Share across chosen CPUs"
+msgstr "在所选 CPU 间分担"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:133
+msgid ""
+"Shares packet work between the CPUs. Automatic leaves receiving to the "
+"hardware on ports that already reach every CPU."
+msgstr ""
+"在 CPU 之间分担数据包处理工作。自动模式会让已经能到达所有 CPU 的网口继续由硬"
+"件负责接收。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:166
+msgid "Show support info"
+msgstr "显示支持信息"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:17
+msgid "Software"
+msgstr "软件"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:376
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:45
+msgid "Some saved settings are not applied yet."
+msgstr "部分已保存的设置尚未应用。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:375
+msgid ""
+"Spreads network load over the CPU cores, using the settings on the Tuning "
+"tab. Turn off & restore puts everything back as it was; disable at boot too "
+"to keep it off."
+msgstr ""
+"按照“调优”选项卡中的设置，将网络负载分散到各个 CPU 核心。“关闭并恢复”会将一切"
+"恢复原状；同时也要禁用开机启动才能保持关闭。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:352
+msgid "Start at boot"
+msgstr "开机启动"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:299
+msgid "State"
+msgstr "状态"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:187
+msgid ""
+"Status and log in one block, to paste into a forum post. Includes device and "
+"OpenWrt version."
+msgstr ""
+"将状态和日志放在一个代码块中，便于粘贴到论坛帖子。包含设备和 OpenWrt 版本。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:46
+msgid "Stopped"
+msgstr "已停止"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:186
+msgid "Support info"
+msgstr "支持信息"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:261
+msgid "TCP timeout"
+msgstr "TCP 超时"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:351
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:111
+#: applications/luci-app-nettune/root/usr/share/luci/menu.d/luci-app-nettune.json:26
+msgid "Tuning"
+msgstr "调优"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:337
+msgid "Turn off & restore"
+msgstr "关闭并恢复"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:289
+msgid "Turn off (recommended)"
+msgstr "关闭（推荐）"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:166
+msgid "Turns irqbalance off and leaves interrupts where they are."
+msgstr "关闭 irqbalance，并让中断保持当前分配。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+msgid "Type"
+msgstr "类型"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:35
+msgid "UCI"
+msgstr "UCI"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:258
+msgid "UDP stream timeout"
+msgstr "UDP 流超时"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:255
+msgid "UDP timeout"
+msgstr "UDP 超时"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:19
+msgid "Unknown action"
+msgstr "未知操作"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:55
+msgid "Up to date"
+msgstr "已是最新"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:96
+msgid "Update available"
+msgstr "有可用更新"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:121
+msgid "Update failed to start: %s"
+msgstr "更新启动失败：%s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:147
+msgid "Update failed, see the log below."
+msgstr "更新失败，请查看下方日志。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:98
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/status/include/90_nettune.js:19
+msgid "Update on the Updates & logs tab"
+msgstr "前往“更新与日志”选项卡更新"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:55
+msgid "Update to %s"
+msgstr "更新到 %s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:181
+#: applications/luci-app-nettune/root/usr/share/luci/menu.d/luci-app-nettune.json:35
+msgid "Updates & logs"
+msgstr "更新与日志"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:55
+msgid "Updating..."
+msgstr "正在更新……"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:24
+msgid "Uptime"
+msgstr "运行时间"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:162
+msgid ""
+"Uses irqbalance when a port has hardware RSS, otherwise keeps the router's "
+"own setup."
+msgstr "当网口支持硬件 RSS 时使用 irqbalance，否则保留路由器自身的设置。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:298
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:304
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:308
+msgid "Value"
+msgstr "值"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:183
+msgid "Version"
+msgstr "版本"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:182
+msgid "Version, updates and log for nettune and its LuCI app."
+msgstr "nettune 及其 LuCI 应用的版本、更新和日志。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:258
+msgid "X: in an XPS mask"
+msgstr "X：包含在 XPS 掩码中"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:209
+msgid "XPS CPUs"
+msgstr "XPS CPU"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:15
+msgid "apk package"
+msgstr "apk 软件包"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:32
+msgid "applied"
+msgstr "已应用"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:33
+msgid "boot"
+msgstr "开机启动"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:191
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:228
+msgid "down"
+msgstr "未连接"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:57
+msgid "efficiency"
+msgstr "能效核"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:67
+msgid "exit code %s"
+msgstr "退出代码 %s"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:57
+msgid "fast"
+msgstr "性能核"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:37
+msgid "hardware"
+msgstr "硬件"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:15
+msgid "install.sh"
+msgstr "install.sh"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:355
+msgid "irqbalance"
+msgstr "irqbalance"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:165
+msgid "irqbalance moves interrupts between CPUs as the load changes."
+msgstr "irqbalance 会随着负载变化在 CPU 之间移动中断。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:179
+msgid "irqbalance off, no pinning"
+msgstr "关闭 irqbalance，不做固定分配"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/status/include/90_nettune.js:7
+#: applications/luci-app-nettune/root/usr/share/luci/menu.d/luci-app-nettune.json:3
+msgid "nettune"
+msgstr "nettune"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:143
+msgid "nettune %s is installed."
+msgstr "nettune %s 已安装。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:97
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/status/include/90_nettune.js:18
+msgid "nettune %s is out, %s is installed."
+msgstr "nettune %s 已发布，当前安装的是 %s。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:167
+msgid "nettune does not touch interrupts."
+msgstr "nettune 不修改中断设置。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:44
+msgid "nettune is not applied, so Save & Apply only saves your settings."
+msgstr "nettune 当前未应用，因此“保存并应用”只会保存你的设置。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:192
+msgid ""
+"nettune lines of the system log (logread -e nettune): apply, restore, "
+"reloads with what triggered them, and updates. Refreshed every 5 seconds."
+msgstr ""
+"系统日志中的 nettune 记录（logread -e nettune）：应用、恢复、由触发原因引起的"
+"重新加载以及更新。每 5 秒刷新一次。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:129
+msgid "none"
+msgstr "无"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:42
+msgid "not installed"
+msgstr "未安装"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:18
+msgid "offloaded flows bypass the CPU; steering only affects the rest."
+msgstr "被卸载的流量会绕过 CPU；分流只影响其余流量。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:17
+msgid "offloaded flows still use this steering."
+msgstr "被卸载的流量仍会使用此分流设置。"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:15
+msgid "opkg package"
+msgstr "opkg 软件包"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:40
+msgid "running"
+msgstr "运行中"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:36
+msgid "software"
+msgstr "软件"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:41
+msgid "stopped"
+msgstr "已停止"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:191
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:228
+msgid "up"
+msgstr "已连接"
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:34
+msgid "version"
+msgstr "版本"
