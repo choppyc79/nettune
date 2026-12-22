@@ -2,6 +2,7 @@
 'require view';
 'require form';
 'require rpc';
+'require uci';
 'require poll';
 'require nettune.update as update';
 
@@ -41,6 +42,10 @@ return view.extend({
 		      mixed = fast.length < cpus.length;
 		let m, s, o;
 
+		const cpuLabel = c => 'CPU %d%s%s'.format(c.id,
+			c.mhz ? ' · %s GHz'.format((c.mhz / 1000).toFixed(1)) : '',
+			mixed ? (c.fast ? ' · ' + _('fast') : ' · ' + _('efficiency')) : '');
+
 		// an "all / fast / choose" selector plus the CPU tick list it opens
 		const pick = function(tab, name, title, descr, dep) {
 			let o = s.taboption(tab, form.ListValue, name, title, descr);
@@ -55,9 +60,7 @@ return view.extend({
 
 			let l = s.taboption(tab, form.MultiValue, name + '_cpus', _('CPUs'));
 
-			cpus.forEach(c => l.value(String(c.id), 'CPU %d%s%s'.format(c.id,
-				c.mhz ? ' · %s GHz'.format((c.mhz / 1000).toFixed(1)) : '',
-				mixed ? (c.fast ? ' · ' + _('fast') : ' · ' + _('efficiency')) : '')));
+			cpus.forEach(c => l.value(String(c.id), cpuLabel(c)));
 
 			const want = {};
 
@@ -154,6 +157,7 @@ return view.extend({
 			_('CPUs that take port interrupts. Automatic uses irqbalance only for ports with hardware RSS.'));
 		o.value('auto', _('Automatic'));
 		o.value('pin', _('Pin to chosen CPUs'));
+		o.value('map', _('Choose per interrupt'));
 		o.value('irqbalance', _('Let irqbalance decide') + (st.irqbalance == 'not installed' ? ' ' + _('(not installed)') : ''));
 		o.value('off', _('irqbalance off, no pinning'));
 		o.value('keep', _('Do not change'));
@@ -162,6 +166,40 @@ return view.extend({
 		o = pick('irq', 'irq_pin', _('Interrupt CPUs'),
 			_('Port interrupts are spread round-robin over these CPUs.'), [ 'irq', 'pin' ]);
 		o.default = 'fast';
+
+		// one CPU list per interrupt, all kept in irq_map as "port=cpu,cpu" by position
+		const mapped = p => (L.toArray(uci.get('nettune', 'main', 'irq_map'))
+			.find(e => e.split('=')[0] == p.name) || '').split('=').slice(1).join('').split(',');
+		const irqs = ports.flatMap(p => (p.irqs || []).map(q => [ p, q ]));
+
+		irqs.forEach(([ p, q ], n) => {
+			o = s.taboption('irq', form.ListValue, '_irq%d'.format(n), '%s · IRQ %d'.format(p.name, q.irq));
+			o.depends('irq', 'map');
+			cpus.forEach(c => o.value(String(c.id), cpuLabel(c)));
+			// not chosen yet: the CPU it is on now, saved as shown
+			o.forcewrite = true;
+			o.load = () => {
+				const v = mapped(p)[q.pos - 1];
+				return /^\d+$/.test(v) ? v : String(parseInt(q.cpus) || 0);
+			};
+			o.write = (sid, v) => {
+				const cur = L.toArray(uci.get('nettune', 'main', 'irq_map')), l = mapped(p);
+
+				l[q.pos - 1] = v;
+
+				const e = p.name + '=' + Array.from(l, c => c || '-').join(',');
+
+				if (!cur.includes(e))
+					uci.set('nettune', 'main', 'irq_map', cur.filter(x => x.split('=')[0] != p.name).concat(e));
+			};
+			o.remove = () => uci.unset('nettune', 'main', 'irq_map');
+		});
+
+		if (!irqs.length) {
+			o = s.taboption('irq', form.DummyValue, '_irqs', _('Interrupts'));
+			o.depends('irq', 'map');
+			o.cfgvalue = () => _('None found. Some drivers only show them once the port has been up.');
+		}
 
 		/* CPU */
 

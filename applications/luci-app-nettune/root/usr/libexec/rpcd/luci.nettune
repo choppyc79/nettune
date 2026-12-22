@@ -38,7 +38,7 @@ ormask() {
 }
 
 status() {
-	local c d dev drv f i irq fast flow
+	local c d dev drv f i n v irq fast flow
 
 	if [ ! -x /etc/init.d/irqbalance ]; then irq="not installed"
 	elif pidof irqbalance >/dev/null; then irq=running
@@ -102,6 +102,20 @@ status() {
 		json_add_string irq "$(for i in $(nt_irqs "$dev"); do
 			r "/proc/irq/$i/effective_affinity_list" || r "/proc/irq/$i/smp_affinity_list"
 		done | sort -un | xargs)"
+		# each interrupt in use: its position (for irq_map), number and CPUs
+		n=0
+		json_add_array irqs
+		for i in $(nt_irqs "$dev"); do
+			n=$((n + 1))
+			[ -d "/proc/irq/$i" ] || continue
+			v=$(r "/proc/irq/$i/effective_affinity_list")
+			json_add_object ""
+			json_add_int pos "$n"
+			json_add_int irq "$i"
+			json_add_string cpus "${v:-$(r "/proc/irq/$i/smp_affinity_list")}"
+			json_close_object
+		done
+		json_close_array
 		json_close_object
 	done
 	json_close_array
