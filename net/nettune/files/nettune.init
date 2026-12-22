@@ -226,6 +226,26 @@ irq_reset() {
 	return 0
 }
 
+# $1=1: while nettune sets the interrupt CPUs, the board's own script for them (rockchip's
+# 40-net-smp-affinity) is masked, as it sets them again whenever a network device appears.
+# hotplug-call only runs regular files, so a bind mount of /dev/null skips it: the file itself
+# is not changed, and a reboot ends it. $1=0: back in use
+board_irq() {
+	local f
+	for f in /etc/hotplug.d/net/*smp*affinity*; do
+		if [ "$1" = 1 ]; then
+			[ -f "$f" ] || continue
+			if mount --bind /dev/null "$f"; then
+				logger -t nettune "$f masked while nettune sets the interrupts"
+			else
+				logger -t nettune "$f could not be masked, interrupts are re-applied after it"
+			fi
+		elif [ -c "$f" ]; then
+			umount "$f" && logger -t nettune "$f back in use"
+		fi
+	done
+}
+
 # $1=index, then a list: the entry at index modulo the list length
 nth() {
 	shift $(($1 % ($# - 1) + 1))
@@ -288,6 +308,7 @@ load_config() {
 	config_get irq main irq
 	config_get irq_pin main irq_pin fast
 	config_get irq_pin_cpus main irq_pin_cpus
+	config_get irq_map main irq_map
 	config_get eee main eee keep
 	config_get pause main pause keep
 	config_get gro main gro keep
@@ -305,8 +326,8 @@ load_config() {
 
 start_service() {
 	local governor steering rps rps_cpus xps xps_cpus rfs_flows packet_steering
-	local irq irq_pin irq_pin_cpus eee pause gro nic_ports link_speed
-	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist pinned nic ib net adv r rss=0 c=0 n=0 k=0
+	local irq irq_pin irq_pin_cpus irq_map eee pause gro nic_ports link_speed
+	local f d dev drv nq ncpu hw m i a v rpsmask xpslist irqlist map j pinned nic ib net adv r rss=0 c=0 n=0 k=0
 
 	# one run at a time: boot, LuCI and the hotplug script can all ask for one
 	procd_lock
@@ -361,6 +382,7 @@ start_service() {
 
 	# truncated, never removed: the hotplug scripts go by whether it exists
 	irq_reset
+	case "$irq" in pin|map) board_irq 1 ;; *) board_irq 0 ;; esac
 	: >"$LIVE"
 	rm -f "$OFF"
 
@@ -387,12 +409,17 @@ start_service() {
 			if [ "$m" = 0 ]; then echo 0 >"$f"; else echo "$rfs_flows" >"$f" && c=$((c + rfs_flows)); fi
 		done
 
-		# pin: each interrupt of the port to the next CPU in the list; its own affinity is
-		# recorded once (ports can share an interrupt) for irq_reset
-		pinned='' nic=''
-		[ "$irq" = pin ] && for i in $(nt_irqs "$dev"); do
+		# pin: each interrupt of the port to the next CPU in the list; map: to its own CPU, from
+		# "port=cpu,cpu" by position, as IRQ numbers can change between boots ('-' or none = left
+		# alone). Its own affinity is recorded once (ports can share an interrupt) for irq_reset
+		pinned='' nic='' map='' j=0
+		for v in $irq_map; do [ "${v%%=*}" = "$dev" ] && map=${v#*=}; done
+		case "$irq" in pin|map) a=$(nt_irqs "$dev") ;; *) a= ;; esac
+		for i in $a; do
+			j=$((j + 1))
 			[ -w "/proc/irq/$i/smp_affinity_list" ] || continue
-			v=$(nth "$k" $irqlist)
+			if [ "$irq" = map ]; then v=$(echo "$map," | cut -d, -f"$j"); else v=$(nth "$k" $irqlist); fi
+			case "$v" in ''|*[!0-9]*) continue ;; esac
 			a=$(cat "/proc/irq/$i/smp_affinity")
 			echo "$v" >"/proc/irq/$i/smp_affinity_list" 2>/dev/null || continue
 			grep -q "^$i " "$LIVE" || echo "$i $a" >>"$LIVE"
@@ -428,7 +455,7 @@ start_service() {
 	case "$irq" in
 		auto)       ib=$rss ;;
 		irqbalance) ib=1 ;;
-		pin|off)    ib=0 ;;
+		pin|map|off) ib=0 ;;
 		*)          ib= ;;
 	esac
 	if [ -n "$ib" ]; then
@@ -479,6 +506,7 @@ stop_service() {
 	# one run at a time, as for start: a hotplug re-apply must not interleave with this
 	procd_lock
 	irq_reset
+	board_irq 0
 	rm -f "$LIVE" "$CONF"
 	: >"$OFF"
 
