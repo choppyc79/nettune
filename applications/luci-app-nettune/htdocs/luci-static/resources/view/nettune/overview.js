@@ -7,10 +7,11 @@
 
 const callStatus = rpc.declare({ object: 'luci.nettune', method: 'status' });
 const callReport = rpc.declare({ object: 'luci.nettune', method: 'report', expect: { text: '' } });
-const callService = rpc.declare({ object: 'luci.nettune', method: 'service', params: [ 'action' ] });
 const ro = !L.hasViewPermission() || null;
 
-const STEER = { '': _('Default'), '0': _('Off'), '1': _('On'), '2': _('On, all CPUs') };
+const STEER = { auto: _('Automatic'), on: _('On'), off: _('Off') };
+// OpenWrt's own packet steering, in charge while nettune is not applied
+const OWRT = { '': _('Default'), '0': _('Off'), '1': _('On'), '2': _('On, all CPUs') };
 const FLOW = {
 	off: [ _('Off'), '' ],
 	software: [ _('Software'), _('offloaded flows still use this steering.') ],
@@ -289,21 +290,10 @@ return view.extend({
 		]);
 	},
 
-	handleAction(action) {
-		return callService(action).then(function(r) {
-			if (!r || r.code !== 0)
-				throw new Error(r && (r.error || r.output) ? (r.error || r.output) : _('exit code %s').format(r ? r.code : '?'));
-
-			window.location.reload();
-		}).catch(function(e) {
-			ui.addNotification(null, E('p', [ _('"nettune %s" failed: %s').format(action, e.message) ]), 'error');
-		});
-	},
-
 	button(text, style, action) {
 		return E('button', {
 			'class': 'btn cbi-button cbi-button-' + style,
-			'click': action ? ui.createHandlerFn(this, 'handleAction', action) : () => window.location.reload(),
+			'click': action ? ui.createHandlerFn(update, 'service', action) : () => window.location.reload(),
 			'disabled': action ? ro : null
 		}, text);
 	},
@@ -312,7 +302,7 @@ return view.extend({
 	buttons(st) {
 		return E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.4em;margin-top:1em' }, [
 			this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'),
-			this.button(_('Restore'), 'reset', 'stop'),
+			this.button(_('Turn off & restore'), 'reset', 'stop'),
 			st.boot == null ? '' : st.boot
 				? this.button(_('Disable at boot'), 'negative', 'disable')
 				: this.button(_('Enable at boot'), 'positive', 'enable'),
@@ -329,7 +319,7 @@ return view.extend({
 				tile(_('Tuning'), badge(st.applied, st.applied ? _('Applied') : _('Not applied'))),
 				tile(_('Start at boot'), badge(st.boot, st.boot ? _('Enabled') : _('Disabled'))),
 				tile(_('CPU governor'), st.governor || _('Not available')),
-				tile(_('Packet steering'), STEER[st.packet_steering] || _('On')),
+				tile(_('Packet steering'), st.applied ? STEER[st.steering] || st.steering : _('OpenWrt: %s').format(OWRT[st.packet_steering] || _('On'))),
 				tile(_('irqbalance'), st.irqbalance || '-'),
 				tile(_('Flow offloading'), flow[0])
 			]),
@@ -350,7 +340,8 @@ return view.extend({
 			update.banner(),
 			E('h2', 'nettune'),
 			E('div', { 'class': 'cbi-map-descr' },
-				_('Spreads packet and interrupt load over the CPU cores. Apply uses the Tuning tab. Restore undoes it; disable at boot too to keep it off.')),
+				_('Spreads network load over the CPU cores, using the settings on the Tuning tab. Turn off & restore puts everything back as it was; disable at boot too to keep it off.')),
+			data[0].pending ? update.applyNotice(_('Some saved settings are not applied yet.')) : '',
 			data[0].cpus ? this.state(data[0]) : E('div', { 'class': 'cbi-section' }, [
 				E('div', { 'class': 'alert-message warning' }, _('Could not read the status from luci.nettune.')),
 				this.buttons({})

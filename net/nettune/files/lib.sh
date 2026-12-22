@@ -14,6 +14,9 @@ ct_tcp=net.netfilter.nf_conntrack_tcp_timeout_established"
 # sysctl key -> its file
 nt_sysctl() { echo "/proc/sys/$(echo "$1" | tr . /)"; }
 
+# the settings Apply uses, without those only LuCI reads (a change there needs no re-apply)
+nt_conf() { uci -q show nettune | grep -v '\.update_check='; }
+
 # physical Ethernet ports: have a driver and no DEVTYPE (wlan, dsa, bridge, vlan all set one)
 nt_ports() {
 	local d
@@ -73,12 +76,12 @@ nt_mask() {
 	printf '%x\n' "$m"
 }
 
-# IRQ numbers of port $1: the MSI vectors of its PCI device, else the lines in /proc/interrupts
+# IRQ numbers of port $1, lowest first (irq_map goes by position): the MSI vectors of its PCI device, else the lines in /proc/interrupts
 # naming the port or its device (platform NICs, e.g. ipqess: c080000.ethernet:rxq0)
 nt_irqs() {
 	local d=/sys/class/net/$1/device
 	if [ -d "$d/msi_irqs" ]; then
-		ls "$d/msi_irqs"
+		ls "$d/msi_irqs" | sort -n
 	else
 		awk -v p="$1" -v q="$(basename "$(readlink -f "$d")")" \
 			'{ n = $NF; sub(/[:-].*/, "", n); if (n == p || n == q) { sub(/:/, "", $1); print $1 } }' /proc/interrupts

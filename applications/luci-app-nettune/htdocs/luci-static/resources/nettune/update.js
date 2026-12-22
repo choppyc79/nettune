@@ -2,6 +2,7 @@
 'require baseclass';
 'require dom';
 'require rpc';
+'require ui';
 'require uci';
 
 const KEY = 'nettune-update';
@@ -9,6 +10,7 @@ const KEY = 'nettune-update';
 const RETRY = 300000;
 
 const callCheck = rpc.declare({ object: 'luci.nettune', method: 'check' });
+const callService = rpc.declare({ object: 'luci.nettune', method: 'service', params: [ 'action' ] });
 
 return baseclass.extend({
 	// { installed, latest, available, via }, or null when update_check is 0 or GitHub cannot be
@@ -52,6 +54,30 @@ return baseclass.extend({
 		try { localStorage.removeItem(KEY); } catch (e) {}
 	},
 
+	// start|stop|enable|disable, then a page reload to show the result
+	service(action) {
+		return callService(action).then(function(r) {
+			if (!r || r.code !== 0)
+				throw new Error(r && (r.error || r.output) ? (r.error || r.output) : _('exit code %s').format(r ? r.code : '?'));
+
+			window.location.reload();
+		}).catch(function(e) {
+			ui.addNotification(null, E('p', [ _('"nettune %s" failed: %s').format(action, e.message) ]), 'error');
+		});
+	},
+
+	// a warning with an Apply button
+	applyNotice(text) {
+		return E('div', { 'class': 'alert-message warning' }, [
+			text, ' ',
+			E('button', {
+				'class': 'btn cbi-button cbi-button-apply',
+				'click': ui.createHandlerFn(this, 'service', 'start'),
+				'disabled': !L.hasViewPermission() || null
+			}, _('Apply now'))
+		]);
+	},
+
 	// notice at the top of a page, filled in later so a slow or missing GitHub never holds the page
 	banner() {
 		const n = E('div');
@@ -59,7 +85,7 @@ return baseclass.extend({
 		this.check().then(u => dom.content(n, (u && u.available) ? E('div', { 'class': 'alert-message notice' }, [
 			E('strong', _('Update available')), ' ',
 			_('nettune %s is out, %s is installed.').format(u.latest, u.installed), ' ',
-			E('a', { 'href': L.url('admin/network/nettune/advanced') }, _('Update on the Advanced tab'))
+			E('a', { 'href': L.url('admin/network/nettune/advanced') }, _('Update on the Updates & logs tab'))
 		]) : E([])));
 
 		return n;

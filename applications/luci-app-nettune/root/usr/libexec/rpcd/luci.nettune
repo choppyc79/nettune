@@ -21,6 +21,9 @@ INIT=/etc/init.d/nettune
 r() { cat "$1" 2>/dev/null; }
 yn() { "$@" >/dev/null 2>&1 && echo 1 || echo 0; }
 
+# settings saved since the last apply, while tuning is applied
+pending() { [ -f /var/run/nettune.applied ] && [ "$(nt_conf)" != "$(r /var/run/nettune.conf)" ]; }
+
 # an enabled SQM queue on any interface
 sqm_on() { uci -q show sqm | grep -q "\.enabled='1'"; }
 
@@ -38,7 +41,7 @@ ormask() {
 }
 
 status() {
-	local c d dev drv f i irq fast flow
+	local c d dev drv f i n v irq fast flow
 
 	if [ ! -x /etc/init.d/irqbalance ]; then irq="not installed"
 	elif pidof irqbalance >/dev/null; then irq=running
@@ -51,9 +54,11 @@ status() {
 
 	json_add_string version "$cur"
 	json_add_boolean applied "$(yn [ -f /var/run/nettune.applied ])"
+	json_add_boolean pending "$(yn pending)"
 	json_add_boolean boot "$(yn "$INIT" enabled)"
 	json_add_string governor "$(r "$NT_CPU/cpu0/cpufreq/scaling_governor")"
 	json_add_string governors "$(r "$NT_CPU/cpu0/cpufreq/scaling_available_governors")"
+	json_add_string steering "$(uci -q get nettune.main.steering || echo auto)"
 	json_add_string packet_steering "$(uci -q get network.globals.packet_steering)"
 	json_add_string irqbalance "$irq"
 	json_add_string flow "$flow"
@@ -102,6 +107,20 @@ status() {
 		json_add_string irq "$(for i in $(nt_irqs "$dev"); do
 			r "/proc/irq/$i/effective_affinity_list" || r "/proc/irq/$i/smp_affinity_list"
 		done | sort -un | xargs)"
+		# each interrupt in use: its position (for irq_map), number and CPUs
+		n=0
+		json_add_array irqs
+		for i in $(nt_irqs "$dev"); do
+			n=$((n + 1))
+			[ -d "/proc/irq/$i" ] || continue
+			v=$(r "/proc/irq/$i/effective_affinity_list")
+			json_add_object ""
+			json_add_int pos "$n"
+			json_add_int irq "$i"
+			json_add_string cpus "${v:-$(r "/proc/irq/$i/smp_affinity_list")}"
+			json_close_object
+		done
+		json_close_array
 		json_close_object
 	done
 	json_close_array
