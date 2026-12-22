@@ -106,6 +106,16 @@ chk 'irq map: only eth0 pinned' 'logread -e nettune | grep "eth0: " | tail -n 1 
 vm 'ip link add nt0 type bridge; sleep 3; ip link del nt0'
 chk 'irq map: board script masked' "[ -c $b ] && [ ! -e /tmp/board ]"
 eq 'irq map: rpcd positions' "$(vm "ubus call luci.nettune status | jsonfilter -e '@.ports[0].irqs[0,1].pos' | xargs")" '1 2'
+# device and ifup events: a re-apply (and its log line) only when something nettune set has changed
+events() { vm "b=\$(logread -e nettune | grep -c 're-applied'); $1; sleep 8; echo \$((\$(logread -e nettune | grep -c 're-applied') - b))"; }
+# OpenWrt's packet steering rewrites the masks after each ifup, so off
+vm 'uci set nettune.main.packet_steering=off; uci commit nettune; /etc/init.d/nettune restart; ifup wan; sleep 8'
+eq 'pppoe-like device keeps appearing: re-applies' "$(events 'for i in 1 2 3; do ip link add nt0 type bridge; sleep 1; ip link del nt0; done')" 0
+eq 'ifup, nothing changed: re-applies' "$(events 'ifup wan')" 0
+eq 'port opened later: re-applies' "$(events 'ifdown wan; ifdown wan6; sleep 2; /etc/init.d/nettune start; grep -q "eth1 up=0" /var/run/nettune.snap && ifup wan')" 1
+# shellcheck disable=SC2016
+eq 'ifup, masks lost: re-applies' "$(events 'for q in /sys/class/net/eth1/queues/tx-*/xps_cpus; do echo 0 >$q; done; ifup wan')" 1
+chk 'ifup, masks lost: xps back on eth1' "p=eth1; $xps"
 vm 'NT_WHY=test /etc/init.d/nettune stop; ip link add nt0 type bridge; sleep 3; ip link del nt0'
 chk 'restore: board script back in use' "[ -f $b ] && grep -q ran $b && [ -s /tmp/board ]"
 vm "rm -f $b /tmp/board; /etc/init.d/nettune start; sleep 3; NT_WHY=test /etc/init.d/nettune stop"
