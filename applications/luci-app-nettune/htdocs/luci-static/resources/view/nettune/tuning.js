@@ -77,13 +77,15 @@ return view.extend({
 			return o;
 		};
 
-		const keep = function(tab, name, title, descr) {
+		const keep = function(tab, name, title, descr, auto) {
 			let o = s.taboption(tab, form.ListValue, name, title, descr);
 
+			if (auto)
+				o.value('auto', _('Automatic (recommended)'));
 			o.value('keep', _('Do not change'));
 			o.value('on', _('On'));
 			o.value('off', _('Off'));
-			o.default = 'keep';
+			o.default = auto ? 'auto' : 'keep';
 
 			return o;
 		};
@@ -150,7 +152,7 @@ return view.extend({
 
 		// the help text follows the choice
 		const irqHelp = {
-			auto: _('Uses irqbalance when a port has hardware RSS, otherwise keeps the router\'s own setup.'),
+			auto: _('Picks what suits this router: irqbalance for ports with hardware RSS, or a fast core for each interrupt, or the router\'s own setup.'),
 			pin: _('Port interrupts take turns over the CPUs below. Fast cores are the usual pick.'),
 			map: _('Pick the CPU for each interrupt. Give each busy port its own fast core.'),
 			irqbalance: _('irqbalance moves interrupts between CPUs as the load changes.'),
@@ -225,16 +227,16 @@ return view.extend({
 			.sort((a, b) => a - b);
 
 		o = s.taboption('nic', form.ListValue, 'link_speed', _('Link speed'),
-			_('Automatic uses the fastest speed both ends support, port by port. A fixed speed can steady an unstable link, e.g. a 2.5G port held at 1 Gb/s, but the link stays down if the other end does not support it.'));
+			_('Automatic uses the fastest speed both ends support, port by port. A fixed speed can steady an unstable link, e.g. a 2.5G port held at 1 Gb/s, but the link stays down if the other end does not support it. Ports that cannot do the speed are skipped.'));
 		o.value('keep', _('Automatic (recommended)'));
 		(speeds.length ? speeds : [ 10, 100, 1000, 2500, 5000, 10000 ]).forEach(v => o.value(String(v), mbps(v)));
 		o.default = 'keep';
 
 		if (st.ethtool) {
 			keep('nic', 'eee', _('Energy Efficient Ethernet'),
-				_('Saves a little power, but can cause delay or link drops on some 2.5G ports; turn it off there. The link drops for a moment when this changes.'));
+				_('Saves a little power, but can cause link drops on 2.5G ports. Automatic turns it off on those and leaves the others alone. The link drops for a moment when this changes.'), true);
 			keep('nic', 'pause', _('Flow control (pause frames)'),
-				_('Lets the other end pause traffic, which can work against QoS/SQM. The link drops for a moment when this changes.'));
+				_('Lets the other end pause traffic, which can work against SQM. Automatic turns it off while SQM is on. The link drops for a moment when this changes.'), true);
 		}
 		else {
 			o = s.taboption('nic', form.DummyValue, '_ethtool', _('More features'));
