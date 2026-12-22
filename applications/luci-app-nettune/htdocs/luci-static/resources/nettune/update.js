@@ -11,6 +11,12 @@ const RETRY = 300000;
 
 const callCheck = rpc.declare({ object: 'luci.nettune', method: 'check' });
 const callService = rpc.declare({ object: 'luci.nettune', method: 'service', params: [ 'action' ] });
+const SERVICE_ERROR = {
+	start: _('Failed to apply nettune: %s'),
+	stop: _('Failed to turn off and restore nettune: %s'),
+	enable: _('Failed to enable nettune at boot: %s'),
+	disable: _('Failed to disable nettune at boot: %s')
+};
 
 return baseclass.extend({
 	// { installed, latest, available, via }, or null when update_check is 0 or GitHub cannot be
@@ -62,7 +68,11 @@ return baseclass.extend({
 
 			window.location.reload();
 		}).catch(function(e) {
-			ui.addNotification(null, E('p', [ _('"nettune %s" failed: %s').format(action, e.message) ]), 'error');
+			const msg = SERVICE_ERROR[action]
+				? SERVICE_ERROR[action].format(e.message)
+				: _('"nettune %s" failed: %s').format(action, e.message);
+
+			ui.addNotification(null, E('p', [ msg ]), 'error');
 		});
 	},
 

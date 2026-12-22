@@ -13,6 +13,12 @@ const callReport = rpc.declare({ object: 'luci.nettune', method: 'report', expec
 const ro = !L.hasViewPermission() || null;
 
 const VIA = { apk: _('apk package'), opkg: _('opkg package'), script: _('install.sh') };
+const RPC_ERROR = {
+	'An update is already running': _('An update is already running'),
+	'Could not read the latest version from GitHub': _('Could not read the latest version from GitHub'),
+	'unknown action': _('Unknown action')
+};
+const rpcError = e => RPC_ERROR[e] || e;
 
 function row(k, v) {
 	return E('tr', { 'class': 'tr' }, [
@@ -108,7 +114,7 @@ return view.extend({
 	handleUpdate() {
 		return callUpdate().then(r => {
 			if (!r || r.error)
-				throw new Error(r && r.error ? r.error : _('no answer'));
+				throw new Error(r && r.error ? rpcError(r.error) : _('No answer from nettune.'));
 
 			this.st.running = true;
 			this.watch();

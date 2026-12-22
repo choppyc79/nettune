@@ -26,7 +26,9 @@ function mbps(v) {
 
 // "eth1 (r8169, now 1 Gb/s)"
 function portLabel(p) {
-	return '%s (%s%s)'.format(p.name, p.driver, p.speed > 0 ? ', ' + _('now %s').format(mbps(p.speed)) : '');
+	return p.speed > 0
+		? _('%s (%s, now %s)').format(p.name, p.driver, mbps(p.speed))
+		: '%s (%s)'.format(p.name, p.driver);
 }
 
 const callStatus = rpc.declare({ object: 'luci.nettune', method: 'status' });
@@ -51,9 +53,15 @@ return view.extend({
 		      mixed = fast.length < cpus.length;
 		let m, s, o;
 
-		const cpuLabel = c => 'CPU %d%s%s'.format(c.id,
-			c.mhz ? ' · %s GHz'.format((c.mhz / 1000).toFixed(1)) : '',
-			mixed ? (c.fast ? ' · ' + _('fast') : ' · ' + _('efficiency')) : '');
+		const cpuLabel = c => {
+			const type = mixed ? (c.fast ? _('fast') : _('efficiency')) : '';
+			const ghz = (c.mhz / 1000).toFixed(1);
+
+			if (c.mhz)
+				return type ? _('CPU %d · %s GHz · %s').format(c.id, ghz, type) : _('CPU %d · %s GHz').format(c.id, ghz);
+
+			return type ? _('CPU %d · %s').format(c.id, type) : _('CPU %d').format(c.id);
+		};
 
 		// an "all / fast / choose" selector plus the CPU tick list it opens, shown while option
 		// dep[0] has one of the other values in dep; hidden ones keep what was chosen
@@ -118,8 +126,9 @@ return view.extend({
 		o = s.taboption('steer', form.DummyValue, '_ports', _('Detected ports'));
 		o.cfgvalue = function() {
 			return ports.length
-				? ports.map(p => '%s (%s, %d RX / %d TX%s)'.format(p.name, p.driver, p.rxq, p.txq,
-					p.rss ? ', ' + _('hardware RSS') : '')).join(' · ')
+				? ports.map(p => p.rss
+					? _('%s (%s, %d RX / %d TX, hardware RSS)').format(p.name, p.driver, p.rxq, p.txq)
+					: _('%s (%s, %d RX / %d TX)').format(p.name, p.driver, p.rxq, p.txq)).join(' · ')
 				: _('none');
 		};
 
@@ -189,7 +198,7 @@ return view.extend({
 		const irqs = ports.flatMap(p => (p.irqs || []).map(q => [ p, q ]));
 
 		irqs.forEach(([ p, q ], n) => {
-			o = s.taboption('cpu', form.ListValue, '_irq%d'.format(n), '%s (IRQ %d)'.format(p.name, q.irq));
+			o = s.taboption('cpu', form.ListValue, '_irq%d'.format(n), _('%s (IRQ %d)').format(p.name, q.irq));
 			o.depends('irq', 'map');
 			cpus.forEach(c => o.value(String(c.id), cpuLabel(c)));
 			// not chosen yet: the CPU it is on now, saved as shown

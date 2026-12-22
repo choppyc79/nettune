@@ -19,6 +19,35 @@ const FLOW = {
 	software: [ _('Software'), _('offloaded flows still use this steering.') ],
 	hardware: [ _('Hardware'), _('offloaded flows bypass the CPU; steering only affects the rest.') ]
 };
+const SYS_ITEM = {
+	board: _('Board'),
+	firmware: _('Firmware'),
+	kernel: _('Kernel'),
+	uptime: _('Uptime'),
+	load: _('Load average')
+};
+const SERVICE = {
+	packet_steering: _('Packet steering'),
+	flow_offloading: _('Flow offloading')
+};
+const STATE_KEY = {
+	applied: _('applied'),
+	boot: _('boot'),
+	version: _('version'),
+	uci: _('UCI'),
+	sw: _('software'),
+	hw: _('hardware')
+};
+const STATE = {
+	running: _('running'),
+	stopped: _('stopped'),
+	'not installed': _('not installed')
+};
+const IRQBALANCE = {
+	running: _('Running'),
+	stopped: _('Stopped'),
+	'not installed': _('Not installed')
+};
 // nettune-status text -> { Title: [ lines ] } by its "== Title ==" headers
 function sections(text) {
 	const out = {};
@@ -65,14 +94,17 @@ function badge(ok, text) {
 
 // "applied=yes boot=no running" -> green/amber badges for yes/no, plain text for the rest
 function states(v) {
+	if (v.indexOf('=') < 0)
+		return [ E('span', { 'style': 'margin-right:.8em;white-space:nowrap' }, STATE[v] || v) ];
+
 	return v.split(/\s+/).map(function(t) {
 		const i = t.indexOf('='), k = t.slice(0, i), x = t.slice(i + 1);
 
 		if (i > 0 && (x == 'yes' || x == 'no'))
-			return badge(x == 'yes', k);
+			return badge(x == 'yes', STATE_KEY[k] || k);
 
 		return E('span', { 'style': 'margin-right:.8em;white-space:nowrap' },
-			i > 0 ? [ E('span', { 'style': 'opacity:.6' }, k + ' '), x ] : t);
+			i > 0 ? [ E('span', { 'style': 'opacity:.6' }, (STATE_KEY[k] || k) + ' '), x ] : STATE[t] || t);
 	});
 }
 
@@ -220,7 +252,7 @@ function portsPane(ports, cpus) {
 
 	return E('div', {}, [
 		grid([ E('th', { 'style': CELL + ';text-align:left' }, _('Port')) ]
-			.concat(cpus.map(c => E('th', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' }, 'CPU' + c)),
+			.concat(cpus.map(c => E('th', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' }, _('CPU %s').format(c))),
 				E('th', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' }, _('IRQs'))), rows),
 		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-top:.4em;display:flex;flex-wrap:wrap;gap:1.2em' }, [
 			E('span', _('Number: IRQs handled on that CPU (darker = more)')),
@@ -334,8 +366,8 @@ function tabs(text, health) {
 	const root = E('div', {}, E('div', {}, [
 		health.cpus ? pane('health', _('Health'), healthPane(health)) : '',
 		pane('sys', _('Router & services'), [
-			table([ _('Item'), _('Value') ], (s.System || []).map(split)),
-			table([ _('Service'), _('State') ], (s.Services || []).map(l => { const r = split(l); return [ r[0], states(r[1]) ]; }))
+			table([ _('Item'), _('Value') ], (s.System || []).map(l => { const r = split(l); return [ SYS_ITEM[r[0]] || r[0], r[1] ]; })),
+			table([ _('Service'), _('State') ], (s.Services || []).map(l => { const r = split(l); return [ SERVICE[r[0]] || r[0], states(r[1]) ]; }))
 		]),
 		pane('cpu', _('CPU cores'), table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max') ], cpu)),
 		pane('ports', _('Port queues & IRQs'), portsPane(ports, cpus)),
@@ -392,7 +424,7 @@ return view.extend({
 				tile(_('Start at boot'), badge(st.boot, st.boot ? _('Enabled') : _('Disabled'))),
 				tile(_('CPU governor'), st.governor || _('Not available')),
 				tile(_('Packet steering'), st.applied ? STEER[st.steering] || st.steering : _('OpenWrt: %s').format(OWRT[st.packet_steering] || _('On'))),
-				tile(_('irqbalance'), st.irqbalance || '-'),
+				tile(_('irqbalance'), IRQBALANCE[st.irqbalance] || st.irqbalance || '-'),
 				tile(_('Flow offloading'), flow[0])
 			]),
 			flow[1] ? E('div', { 'class': 'cbi-section-descr', 'style': 'margin-top:.5em' }, _('Flow offloading: %s').format(flow[1])) : '',
