@@ -24,12 +24,12 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Port interrupts | Automatic | Automatic runs irqbalance only when a port uses hardware RSS. The alternatives are sharing them across chosen CPUs, a CPU for each interrupt (`list irq_map 'eth0=4,7'`: the port's first interrupt on CPU 4, its second on CPU 7), always irqbalance (offered when it is installed), or leaving them as they are. `option irq 'off'` (irqbalance off, nothing pinned) still works but is no longer offered. |
 | Interrupt CPUs | fast cores | Used when sharing: each port interrupt goes to the next CPU in the list. |
 
-**Ports** (all default to "do not change"; EEE and flow control need the `ethtool` package)
+**Ports** (link speed defaults to Automatic, the others to "do not change"; EEE and flow control need the `ethtool` package)
 
 | Setting | Meaning |
 |---|---|
 | Ports | The ports the settings below apply to; none selected means all. |
-| Link speed | Advertise only this speed at full duplex, e.g. hold a 2.5G port at 1 Gb/s. Set as `speed`/`duplex` on the port's netifd device section (one is added if the port has none), so it holds across reboots and re-plugs; Restore puts the section back. With `ethtool` the list shows only speeds the ports support. |
+| Link speed | Automatic (`keep`) leaves it to auto-negotiation, which runs each port at the fastest speed both ends support, and undoes a fixed speed nettune set earlier; a speed set by hand in `/etc/config/network` is left alone. A fixed speed advertises only that speed at full duplex, e.g. hold a 2.5G port at 1 Gb/s. Set as `speed`/`duplex` on the port's netifd device section (one is added if the port has none), so it holds across reboots and re-plugs; Restore puts the section back. The link stays down if the other end does not support it, so only use it for a link that is unstable at its full speed. With `ethtool` the list shows only speeds the ports support. |
 | Energy Efficient Ethernet | On or off. Changing it re-negotiates the link. |
 | Flow control (pause frames) | On or off. Changing it re-negotiates the link. |
 
@@ -86,9 +86,9 @@ Restore only lasts past a reboot if start at boot is disabled as well.
 
 **Tuning** edits `/etc/config/nettune`. Save & Apply re-applies straight away while the tuning is applied, when a setting the tuning uses has changed; otherwise the settings are used at the next Apply or boot. A notice with an Apply button shows when the tuning is not applied, or when saved settings are not in use yet.
 
-At boot, with start at boot enabled, the tuning is applied as soon as the `lan` interface comes up (`/etc/hotplug.d/iface/10-nettune`, ahead of the other iface scripts): `br-lan`, or its single port on routers without a bridge, or the first interface up where there is no `lan`. `S99nettune`, which on some builds is a minute or more later, is only the fall-back: it applies if the hotplug script has not, and otherwise does nothing. Restore turns that off until the next boot. Once applied, every later `ifup` re-applies as well: drivers such as `r8169`/`r8125` and `stmmac` only get their interrupts when the port opens, so a port brought up after `lan` (often the WAN) is pinned only then.
+At boot, with start at boot enabled, the tuning is applied as soon as the `lan` interface comes up (`/etc/hotplug.d/iface/10-nettune`, ahead of the other iface scripts): `br-lan`, or its single port on routers without a bridge, or the first interface up where there is no `lan`. `S99nettune`, which on some builds is a minute or more later, is only the fall-back: it applies if the hotplug script has not, and otherwise does nothing. Restore turns that off until the next boot. Once applied, every later `ifup` re-applies as well if anything has changed: drivers such as `r8169`/`r8125` and `stmmac` only get their interrupts when the port opens, so a port brought up after `lan` (often the WAN) is pinned only then.
 
-While the tuning is applied it is also re-applied whenever a physical port appears (`/etc/hotplug.d/net/99-nettune`), and, while NIC interrupts are pinned or chosen per interrupt, whenever any network device appears. That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events.
+While the tuning is applied it is also checked whenever a physical port appears (`/etc/hotplug.d/net/99-nettune`), and, while NIC interrupts are pinned or chosen per interrupt, whenever any network device appears. That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events. When everything is still as nettune set it, nothing is re-applied or logged, so a PPPoE connection that keeps reconnecting does not fill the log.
 
 **Interrupts and the board script.** Some targets set the interrupt CPUs themselves, e.g. rockchip's `/etc/hotplug.d/net/40-net-smp-affinity`, which runs again for every new network device (`pppoe-wan`, an `ifb`). While nettune sets them (shared across chosen CPUs or per interrupt) that script is masked with a bind mount, so the system skips it and it reads as empty. The file is not changed: Restore, another Port interrupts choice or a reboot puts it back, and after a reboot nettune masks it again when it applies.
 
@@ -100,7 +100,7 @@ While the tuning is applied it is also re-applied whenever a physical port appea
 | `ethtool` | EEE, flow control, GRO and the list of speeds a port supports. |
 | `luci-app-irqbalance` | A LuCI page for irqbalance's own settings. |
 
-Syslog (`logread -e nettune`) gets one line per port and one summary line on `start`, one `re-applied` line on Save & Apply or a hotplug re-apply, one line on `stop`, and one line when nettune is installed, updated or removed.
+Syslog (`logread -e nettune`) gets one line per port and one summary line on `start`, one `re-applied` line on Save & Apply or when a hotplug event had to put something back, one line on `stop`, and one line when nettune is installed, updated or removed.
 
 ## Updating
 
@@ -189,8 +189,8 @@ net/nettune/                                package nettune (service)
   Makefile
   files/nettune.config                      /etc/config/nettune, settings
   files/nettune.init                        /etc/init.d/nettune, procd, reloads on config change
-  files/nettune.hotplug-iface               /etc/hotplug.d/iface/10-nettune, applies when lan comes up after boot, re-applies on later ifups
-  files/nettune.hotplug-net                 /etc/hotplug.d/net/99-nettune, re-applies when a port (or, while pinning, any device) appears
+  files/nettune.hotplug-iface               /etc/hotplug.d/iface/10-nettune, applies when lan comes up after boot, re-applies on later ifups if anything changed
+  files/nettune.hotplug-net                 /etc/hotplug.d/net/99-nettune, re-applies if anything changed when a port (or, while pinning, any device) appears
   files/nettune-status                      /usr/sbin/nettune-status, text status
   files/lib.sh                              /usr/share/nettune/lib.sh, ports, CPUs, interrupts, sysctls
   files/version                             /usr/share/nettune/version

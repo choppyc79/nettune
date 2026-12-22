@@ -28,4 +28,3 @@ Not planned: TCP BBR and GSO/TSO toggles (help only traffic ending on the router
 - **EEE off then on**: Restore turns EEE on but doesn't re-advertise it, so the link partner may not use it again.
 - **Update check** compares with GitHub `main`, not the package feed, so "Update available" can show before apk/opkg has the new version.
 - **Overview reads `nettune-status` text**: a change to its output can empty a pane; the rpcd `status` JSON has most of it. Its row labels are not translatable either.
-- **Re-apply on every ifup** (wan, wan6, VPNs) redoes everything; only the ports and interrupts need it.
