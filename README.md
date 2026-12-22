@@ -22,7 +22,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| NIC interrupts | Automatic | Automatic runs irqbalance only when a port uses hardware RSS. The alternatives are pinning to chosen CPUs, always irqbalance, neither, or leaving it alone. |
+| NIC interrupts | Automatic | Automatic runs irqbalance only when a port uses hardware RSS. The alternatives are pinning to chosen CPUs, choosing a CPU for each interrupt (`list irq_map 'eth0=4,7'`: the port's first interrupt on CPU 4, its second on CPU 7), always irqbalance, neither, or leaving it alone. |
 | Interrupt CPUs | fast cores | Used when pinning: each port interrupt goes to the next CPU in the list. |
 
 **CPU**
@@ -93,7 +93,9 @@ Restore only lasts past a reboot if start at boot is disabled as well.
 
 At boot, with start at boot enabled, the tuning is applied as soon as the `lan` interface comes up (`/etc/hotplug.d/iface/10-nettune`, ahead of the other iface scripts): `br-lan`, or its single port on routers without a bridge, or the first interface up where there is no `lan`. `S99nettune`, which on some builds is a minute or more later, is only the fall-back: it applies if the hotplug script has not, and otherwise does nothing. Restore turns that off until the next boot. Once applied, every later `ifup` re-applies as well: drivers such as `r8169`/`r8125` and `stmmac` only get their interrupts when the port opens, so a port brought up after `lan` (often the WAN) is pinned only then.
 
-While the tuning is applied it is also re-applied whenever a physical port appears (`/etc/hotplug.d/net/99-nettune`), and, while NIC interrupts are pinned, whenever any network device appears. That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events: the rockchip target's `40-net-smp-affinity` re-sets the interrupt CPUs of the ports every time, for example when `pppoe-wan` or an `ifb` device is created after boot.
+While the tuning is applied it is also re-applied whenever a physical port appears (`/etc/hotplug.d/net/99-nettune`), and, while NIC interrupts are pinned or chosen per interrupt, whenever any network device appears. That covers ports plugged in later, and platform hotplug scripts that reset the settings on those events.
+
+**Interrupts and the board script.** Some targets set the interrupt CPUs themselves, e.g. rockchip's `/etc/hotplug.d/net/40-net-smp-affinity`, which runs again for every new network device (`pppoe-wan`, an `ifb`). While nettune sets them (pinned or per interrupt) that script is masked with a bind mount, so the system skips it and it reads as empty. The file is not changed: Restore, another NIC interrupts choice or a reboot puts it back, and after a reboot nettune masks it again when it applies.
 
 **Optional packages.** nettune uses these when they are installed and turns irqbalance on and off as the Tuning tab needs. Install or remove them with the router's package manager (`apk` on OpenWrt 25.12 and later, `opkg` before that). Without them nettune still works, and the settings that need them do nothing.
 
