@@ -110,25 +110,37 @@ return view.extend({
 			_('The defaults suit most routers. "Default" keeps the firmware\'s own setting.'));
 
 		s = m.section(form.NamedSection, 'main', 'nettune');
-		s.tab('cpu', _('CPU & steering'));
+		s.tab('steer', _('Packet steering'));
+		s.tab('cpu', _('CPU & interrupts'));
 		s.tab('nic', _('Ports'));
 		s.tab('ct', _('Connections'));
 		s.tab('expert', _('Expert'));
 
-		/* CPU and steering */
+		/* packet steering */
 
-		o = s.taboption('cpu', form.ListValue, 'steering', _('Packet steering'),
+		o = s.taboption('steer', form.DummyValue, '_ports', _('Detected ports'));
+		o.cfgvalue = function() {
+			return ports.length
+				? ports.map(p => p.rss
+					? _('%s (%s, %d RX / %d TX, hardware RSS)').format(p.name, p.driver, p.rxq, p.txq)
+					: _('%s (%s, %d RX / %d TX)').format(p.name, p.driver, p.rxq, p.txq)).join(' · ')
+				: _('none');
+		};
+
+		o = s.taboption('steer', form.ListValue, 'steering', _('Packet steering'),
 			_('Shares packet work between the CPUs.'));
 		o.value('auto', _('Automatic (recommended)'));
 		o.value('on', _('On for every port'));
 		o.value('off', _('Off'));
 		o.default = 'auto';
 
-		pick('cpu', 'rps', _('Receive CPUs (RPS)'),
+		pick('steer', 'rps', _('Receive CPUs (RPS)'),
 			_('CPUs for incoming packets.'), [ 'steering', 'auto', 'on' ]);
 
-		pick('cpu', 'xps', _('Send CPUs (XPS)'),
+		pick('steer', 'xps', _('Send CPUs (XPS)'),
 			_('CPUs for outgoing packets, on ports with several TX queues.'), [ 'steering', 'auto', 'on' ]);
+
+		/* CPU and interrupts */
 
 		// without cpufreq there is nothing to choose, and start leaves the governor alone
 		if (st.governors) {

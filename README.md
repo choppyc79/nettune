@@ -6,9 +6,9 @@ It started as `r6s-tune` for the NanoPi R6S. From 2.0.0 nothing in it is specifi
 
 ## What it sets
 
-Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The defaults only use the first two tabs, plus RFS and OpenWrt's packet steering under Expert.
+Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The defaults only use the first three tabs, plus RFS and OpenWrt's packet steering under Expert.
 
-**CPU & steering**: packet steering
+**Packet steering**
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -16,7 +16,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Receive CPUs (RPS) | all CPUs | All CPUs, the fast cores only, or a list you tick. |
 | Send CPUs (XPS) | all CPUs | Same choices. The CPUs are spread over the port's TX queues, so it only matters on ports with more than one. |
 
-**CPU & steering**: governor and interrupts
+**CPU & interrupts**
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -71,28 +71,20 @@ Kernel limits are written once per Apply. Anything that re-runs `/etc/init.d/sys
 
 ## Pages
 
-**Overview** shows whether the tuning is applied and starts at boot, with the controls below beside it, and a warning for anything that needs attention: a port that is not as nettune set it, dropped packets, a nearly full connection table, or SQM together with flow offloading (offloaded flows skip some or all of SQM's shaping).
+**Overview** shows at a glance whether the tuning is applied and starts at boot, the governor, packet steering (nettune's while applied, otherwise OpenWrt's own), irqbalance and firewall flow offloading, with the controls below. It warns when SQM runs together with flow offloading, as offloaded flows skip some or all of SQM's shaping. The **Health** tab refreshes itself every 5 seconds while it is open: whether each port is as nettune set it, link drops, load and dropped packets per CPU, and connections against the limit.
 
 | Control | Runs |
 |---|---|
 | Apply / Re-apply | `/etc/init.d/nettune start` |
 | Turn off & restore | `/etc/init.d/nettune stop` |
 | Enable / Disable at boot | `/etc/init.d/nettune enable` / `disable` |
+| Refresh | re-reads the status |
 
-Below that, by tab:
-
-| Tab | Shows | Refreshed |
-|---|---|---|
-| Ports | link, link drops, EEE, flow control and GRO per port, green when as nettune set it; connections against the limit | every 5 seconds |
-| CPU | governor, and speed, load, packets and drops per CPU | every 5 seconds |
-| Port queues & IRQs | which CPUs take each port's queues and interrupts | with the page |
-| System | board, firmware, uptime, load, steering, irqbalance and flow offloading; saved settings and kernel limits | uptime and load every 5 seconds |
-
-`/usr/sbin/nettune-status` prints much the same over SSH.
+Below that, the output of `/usr/sbin/nettune-status` (also works over SSH) in System, CPU, Ports and Settings tabs.
 
 Restore only lasts past a reboot if start at boot is disabled as well.
 
-**Tuning** edits `/etc/config/nettune`. Save & Apply re-applies straight away while the tuning is applied, when a setting the tuning uses has changed; otherwise the settings are used at the next Apply or boot. A notice with an Apply button shows when the tuning is not applied, or when saved settings are not in use yet. Beside a setting it shows what is in use now, refreshed every 10 seconds.
+**Tuning** edits `/etc/config/nettune`. Save & Apply re-applies straight away while the tuning is applied, when a setting the tuning uses has changed; otherwise the settings are used at the next Apply or boot. A notice with an Apply button shows when the tuning is not applied, or when saved settings are not in use yet.
 
 At boot, with start at boot enabled, the tuning is applied as soon as the `lan` interface comes up (`/etc/hotplug.d/iface/10-nettune`, ahead of the other iface scripts): `br-lan`, or its single port on routers without a bridge, or the first interface up where there is no `lan`. `S99nettune`, which on some builds is a minute or more later, is only the fall-back: it applies if the hotplug script has not, and otherwise does nothing. Restore turns that off until the next boot. Once applied, every later `ifup` re-applies as well if anything has changed: drivers such as `r8169`/`r8125` and `stmmac` only get their interrupts when the port opens, so a port brought up after `lan` (often the WAN) is pinned only then.
 

@@ -14,9 +14,33 @@ const STEER = { auto: _('Automatic'), on: _('On'), off: _('Off') };
 // OpenWrt's own packet steering, in charge while nettune is not applied
 const OWRT = { '': _('Default'), '0': _('Off'), '1': _('On'), '2': _('On, all CPUs') };
 const FLOW = {
-	off: _('Off'),
-	software: _('Software'),
-	hardware: _('Hardware')
+	off: [ _('Off'), '' ],
+	software: [ _('Software'), _('offloaded flows still use this steering.') ],
+	hardware: [ _('Hardware'), _('offloaded flows bypass the CPU; steering only affects the rest.') ]
+};
+const SYS_ITEM = {
+	board: _('Board'),
+	firmware: _('Firmware'),
+	kernel: _('Kernel'),
+	uptime: _('Uptime'),
+	load: _('Load average')
+};
+const SERVICE = {
+	packet_steering: _('Packet steering'),
+	flow_offloading: _('Flow offloading')
+};
+const STATE_KEY = {
+	applied: _('applied'),
+	boot: _('boot'),
+	version: _('version'),
+	uci: _('UCI'),
+	sw: _('software'),
+	hw: _('hardware')
+};
+const STATE = {
+	running: _('running'),
+	stopped: _('stopped'),
+	'not installed': _('not installed')
 };
 const IRQBALANCE = {
 	running: _('Running'),
@@ -55,8 +79,32 @@ function val(v, k) {
 }
 
 // strings always go in as text: a lone string child of E() is set as innerHTML
+// theme-neutral card: no ifacebox, its fixed light head stays white on dark themes
+function tile(title, body) {
+	return E('div', { 'style': 'padding:.6em .8em;border:1px solid rgba(128,128,128,.35);border-radius:4px' }, [
+		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-bottom:.3em' }, title),
+		E('div', { 'style': 'font-weight:bold' }, [ body ])
+	]);
+}
+
 function badge(ok, text) {
 	return E('span', { 'class': 'label ' + (ok ? 'success' : 'warning'), 'style': 'margin-right:.3em' }, text);
+}
+
+// "applied=yes boot=no running" -> green/amber badges for yes/no, plain text for the rest
+function states(v) {
+	if (v.indexOf('=') < 0)
+		return [ E('span', { 'style': 'margin-right:.8em;white-space:nowrap' }, STATE[v] || v) ];
+
+	return v.split(/\s+/).map(function(t) {
+		const i = t.indexOf('='), k = t.slice(0, i), x = t.slice(i + 1);
+
+		if (i > 0 && (x == 'yes' || x == 'no'))
+			return badge(x == 'yes', STATE_KEY[k] || k);
+
+		return E('span', { 'style': 'margin-right:.8em;white-space:nowrap' },
+			i > 0 ? [ E('span', { 'style': 'opacity:.6' }, (STATE_KEY[k] || k) + ' '), x ] : STATE[t] || t);
+	});
 }
 
 function table(head, rows) {
@@ -233,94 +281,89 @@ function match(k, x) {
 	return update.differs(k, x) ? badge(false, _('%s, set to %s').format(now, update.feature(k, x.want))) : x.want ? badge(true, now) : now;
 }
 
-// what needs attention, each as a warning
-function warnings(h, dropped) {
+// each port setting that is not as nettune set it, in words
+function mismatches(ports) {
 	const text = {
 		speed: _('%s: link speed is %s, but set to %s.'),
 		eee: _('%s: EEE is %s, but set to %s.'),
 		pause: _('%s: flow control is %s, but set to %s.'),
 		gro: _('%s: GRO is %s, but set to %s.')
 	};
-	const out = [];
 
-	(h.ports || []).filter(p => p.up).forEach(p => Object.keys(text).filter(k => update.differs(k, p[k])).forEach(k =>
-		out.push(text[k].format(p.name, update.feature(k, p[k].now), update.feature(k, p[k].want)) + ' ' +
+	return [].concat.apply([], ports.filter(p => p.up).map(p => Object.keys(text).filter(k => update.differs(k, p[k])).map(k =>
+		text[k].format(p.name, update.feature(k, p[k].now), update.feature(k, p[k].want)) + ' ' +
 			_('The driver or the other end may not support it.'))));
-	if (dropped)
-		out.push(_('Packets are being dropped. Raise the backlog queue length under Tuning > Expert.'));
-	if (h.conns_max > 0 && h.conns / h.conns_max >= .9)
-		out.push(_('The connection table is nearly full. Raise its size under Tuning > Connections.'));
-
-	return out.map(t => E('div', { 'class': 'alert-message warning' }, [ t ]));
 }
 
-// governors in use: one for all, or "CPU 0-3: x, CPU 4-7: y"
-function governors(cpus) {
-	const by = {};
-
-	cpus.filter(c => c.governor).forEach(c => (by[c.governor] = by[c.governor] || []).push(c.id));
-
-	const g = Object.keys(by);
-
-	return g.length > 1 ? g.map(k => _('CPU %s: %s').format(fmtCpus(by[k]), k)).join(', ') : g[0] || '';
-}
-
-// the live parts: fills the nodes in at from one health answer; CPU load is the change since the last
-function live(st, first, at) {
-	const cpus = st.cpus || [], gov = governors(cpus), mixed = cpus.some(c => !c.fast);
-	const drv = {}, type = {};
+// the live tabs: fills the nodes in at from one health answer and the latest status; the CPU
+// columns are the change since the last answer
+function live(first, at) {
 	let last = first, dropped = false;
 
-	(st.ports || []).forEach(p => drv[p.name] = p.driver);
-	cpus.forEach(c => type[c.id] = c.fast ? _('Fast') : _('Efficiency'));
-
-	return function(h) {
-		const was = {}, full = h.conns_max > 0 ? Math.round(h.conns / h.conns_max * 100) : 0;
-		const mhz = h.cpus.some(c => c.mhz > 0);
+	return function(h, st) {
+		const was = {}, info = {}, bad = mismatches(h.ports || []);
+		const full = h.conns_max > 0 ? Math.round(h.conns / h.conns_max * 100) : 0;
+		const mhz = v => v > 0 ? v + ' MHz' : '-';
+		let notes = [];
 
 		(last.cpus || []).forEach(c => was[c.id] = c);
+		(st.cpus || []).forEach(c => info[c.id] = c);
 
-		const rows = h.cpus.map(function(c) {
+		const cpus = h.cpus.map(function(c) {
 			const o = was[c.id] || c, d = k => c[k] - o[k], t = d('total');
-			const load = t > 0 ? Math.round((t - d('idle')) / t * 100) : 0;
+			const pc = v => t > 0 ? Math.round(v / t * 100) : 0, txt = v => t > 0 ? pc(v) + '%' : '…';
 
 			dropped = dropped || d('dropped') > 0;
 
 			// /proc/stat counts in hundredths of a second
-			return [ _('CPU %s').format(c.id) ].concat(mixed ? type[c.id] || '-' : [], mhz ? '%d MHz'.format(c.mhz) : [],
-				[ bar(load, t > 0 ? load + '%' : '…'), t > 0 ? String(Math.round(d('packets') / t * 100)) : '…', c.dropped ]);
+			return { id: c.id, mhz: c.mhz, load: pc(t - d('idle')), text: txt(t - d('idle')), soft: txt(d('soft')),
+				pps: t > 0 ? String(Math.round(d('packets') / t * 100)) : '…', dropped: c.dropped };
 		});
 
+		if (!h.applied)
+			notes.push([ '', _('nettune is not applied.') ]);
+		else if (bad.length)
+			notes = bad.map(t => [ 'warning', t ]);
+		else
+			notes.push([ 'success', _('Port settings are in place.') ]);
+		if (dropped)
+			notes.push([ 'warning', _('Packets are being dropped. Raise the backlog queue length under Tuning > Expert.') ]);
+		if (full >= 90)
+			notes.push([ 'warning', _('The connection table is nearly full. Raise its size under Tuning > Connections.') ]);
+
 		last = h;
-		dom.content(at.warn, warnings(h, dropped));
-		dom.content(at.nic, [
+		dom.content(at.health, [
+			E('div', {}, notes.map(n => E('div', { 'class': 'alert-message ' + n[0] }, [ n[1] ]))),
 			table([ _('Port'), _('Link'), _('Link drops'), _('EEE'), _('Flow control'), _('GRO') ], (h.ports || []).map(p => [
-				[ E('strong', {}, [ p.name ]), ' ', E('span', { 'style': 'opacity:.7' }, [ drv[p.name] || '' ]) ],
-				p.up ? match('speed', p.speed) : _('No link'),
+				p.name,
+				p.up ? match('speed', p.speed) : _('down'),
 				p.drops || '-'
 			].concat([ 'eee', 'pause', 'gro' ].map(k => p.up ? match(k, p[k]) : '-')))),
-			h.conns_max > 0 ? E('div', { 'style': 'max-width:32em' }, [
-				E('div', {}, [ _('Connections: %d of %d (%d%%)').format(h.conns, h.conns_max, full) ]),
-				E('div', { 'class': 'cbi-progressbar', 'style': 'margin:.3em 0' }, E('div', { 'style': 'width:%d%%'.format(full) }))
-			]) : ''
+			table([ _('CPU'), _('Load'), _('Network load'), _('Packets/s'), _('Dropped') ],
+				cpus.map(c => [ _('CPU %s').format(c.id), c.text, c.soft, c.pps, c.dropped ])),
+			table([ _('Connections'), _('Limit'), _('Used') ], [ [ h.conns || '-', h.conns_max || '-', h.conns_max > 0 ? full + '%' : '-' ] ])
 		]);
-		dom.content(at.cpu, [
-			gov ? E('p', {}, [ _('CPU governor'), ': ', E('strong', {}, [ gov ]) ]) : '',
-			table([ _('CPU') ].concat(mixed ? _('Type') : [], mhz ? _('Speed now') : [], [ _('Load'), _('Packets/s'), _('Dropped') ]), rows)
-		]);
-		dom.content(at.up, '%t'.format(h.uptime));
+		dom.content(at.cpu, table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max'), _('Load') ], cpus.map(function(c) {
+			const i = info[c.id] || {};
+
+			return [ _('CPU %s').format(c.id), i.fast == null ? '-' : i.fast ? _('Fast') : _('Efficiency'), i.governor || '-', mhz(c.mhz), mhz(i.mhz), bar(c.load, c.text) ];
+		})));
+		dom.content(at.uptime, [ '%t'.format(h.uptime) ]);
 		dom.content(at.load, [ h.load ]);
 	};
 }
 
-// Ports and CPU are live; the port queues and the settings are as nettune-status gave them
-function tabs(st, health, text) {
+// one LuCI tab per area of nettune-status, after the live Health one. latest() gives the current status
+function tabs(text, health, latest) {
 	const s = sections(text);
-	const sys = {};
-	const at = { warn: E('div'), nic: E('div'), cpu: E('div'), up: E('span'), load: E('span') };
+	const at = { health: E('div'), cpu: E('div'), uptime: E('span'), load: E('span') };
+	const draw = live(health, at);
+	const cpu = (s.CPU || []).map(function(l) {
+		const m = l.trim().match(/^cpu(\S+)\s+(\S+)\s+(\S+)\s+(\S+) MHz \(max (\S+)\)/);
+		const mhz = v => /^\d+$/.test(v) ? v + ' MHz' : '-';
 
-	(s.System || []).map(split).forEach(r => sys[r[0]] = r[1]);
-
+		return m ? [ _('CPU %s').format(m[1]), m[2] == 'fast' ? _('Fast') : _('Efficiency'), m[3], mhz(m[4]), mhz(m[5]) ] : [ l.trim(), '', '', '', '' ];
+	});
 	const ports = [];
 
 	(s.Interfaces || []).forEach(function(l) {
@@ -344,50 +387,34 @@ function tabs(st, health, text) {
 	const cpus = (s.CPU || []).map(l => (l.match(/^cpu(\d+)/) || [])[1]).filter(x => x != null).map(Number);
 
 	const root = E('div', {}, E('div', {}, [
-		pane('nic', _('Ports'), at.nic),
-		pane('cpu', _('CPU'), at.cpu),
-		pane('ports', _('Port queues & IRQs'), text ? portsPane(ports, cpus) : E('em', _('Could not run /usr/sbin/nettune-status.'))),
-		pane('sys', _('System'), [
-			table([ _('Item'), _('Value') ], [
-				[ _('Board'), sys.board || '-' ],
-				[ _('Firmware'), sys.firmware || '-' ],
-				[ _('Kernel'), sys.kernel || '-' ],
-				[ _('Uptime'), at.up ],
-				[ _('Load average'), at.load ],
-				[ _('Packet steering'), !st.cpus ? '-' : st.applied ? STEER[st.steering] || st.steering : _('OpenWrt: %s').format(OWRT[st.packet_steering] || _('On')) ],
-				[ _('irqbalance'), IRQBALANCE[st.irqbalance] || st.irqbalance || '-' ],
-				[ _('Flow offloading'), FLOW[st.flow] || '-' ]
-			]),
-			E('details', {}, [
-				E('summary', { 'style': 'cursor:pointer;margin-bottom:.8em' }, _('Saved settings and kernel limits')),
-				table([ _('Option'), _('Value') ], (s.Settings || []).map(l => {
-					const m = l.match(/^([^=]+)='?(.*?)'?$/);
-					return m ? [ mono(m[1]), m[2] ] : [ l, '' ];
-				})),
-				table([ _('Kernel setting'), _('Value') ], (s.Kernel || []).map(l => { const r = split(l); return [ mono(r[0]), r[1] ]; }))
-			])
+		pane('health', _('Health'), at.health),
+		pane('sys', _('Router & services'), [
+			table([ _('Item'), _('Value') ], (s.System || []).map(l => { const r = split(l); if (at[r[0]]) dom.content(at[r[0]], [ r[1] ]); return [ SYS_ITEM[r[0]] || r[0], at[r[0]] || r[1] ]; })),
+			table([ _('Service'), _('State') ], (s.Services || []).map(l => { const r = split(l); return [ SERVICE[r[0]] || r[0], states(r[1]) ]; }))
+		]),
+		pane('cpu', _('CPU cores'), at.cpu),
+		pane('ports', _('Port queues & IRQs'), portsPane(ports, cpus)),
+		pane('set', _('Config & kernel limits'), [
+			table([ _('Option'), _('Value') ], (s.Settings || []).map(l => {
+				const m = l.match(/^([^=]+)='?(.*?)'?$/);
+				return m ? [ mono(m[1]), m[2] ] : [ l, '' ];
+			})),
+			table([ _('Kernel setting'), _('Value') ], (s.Kernel || []).map(l => { const r = split(l); return [ mono(r[0]), r[1] ]; }))
 		])
 	]));
 
 	ui.tabs.initTabGroup(root.firstChild.childNodes);
 
-	let draw;
-	const show = h => {
-		if (h.cpus) {
-			draw = draw || live(st, h, at);
-			draw(h);
-		}
-	};
-
-	// until the first live answer
-	[ at.nic, at.cpu ].forEach(n => dom.content(n, E('em', _('Could not read the live status.'))));
-	dom.content(at.up, [ sys.uptime || '-' ]);
-	dom.content(at.load, [ sys.load || '-' ]);
-	show(health);
+	// what the page has until the first live answer
+	dom.content(at.health, E('em', _('Could not read the live status.')));
+	dom.content(at.cpu, table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max') ], cpu));
+	if (health.cpus)
+		draw(health, latest());
 	// only while a live tab shows
-	poll.add(() => root.querySelector('[data-tab="ports"][data-tab-active="true"]') ? Promise.resolve() : update.health().then(show), 5);
+	poll.add(() => [ 'health', 'sys', 'cpu' ].some(t => root.querySelector('[data-tab="%s"][data-tab-active="true"]'.format(t)))
+		? update.health().then(h => h.cpus && draw(h, latest())) : Promise.resolve(), 5);
 
-	return [ at.warn, root ];
+	return root;
 }
 
 return view.extend({
@@ -402,42 +429,82 @@ return view.extend({
 	button(text, style, action) {
 		return E('button', {
 			'class': 'btn cbi-button cbi-button-' + style,
-			'click': ui.createHandlerFn(update, 'service', action),
-			'disabled': ro
+			'click': action ? ui.createHandlerFn(update, 'service', action) : () => window.location.reload(),
+			'disabled': action ? ro : null
 		}, text);
 	},
 
-	// title, state and the buttons on one line; without a status only the buttons that need none
-	head(st) {
-		return E('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;gap:.6em;margin-bottom:1em' }, [
-			E('h2', { 'style': 'margin:0' }, 'nettune'),
-			st.applied == null ? '' : badge(st.applied, st.applied ? _('Applied') : _('Not applied')),
-			st.boot == null ? '' : badge(st.boot, st.boot ? _('Starts at boot') : _('Off at boot')),
-			E('div', { 'style': 'margin-left:auto;display:flex;flex-wrap:wrap;gap:.4em' }, [
-				this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'),
-				st.boot == null ? '' : st.boot
-					? this.button(_('Disable at boot'), 'negative', 'disable')
-					: this.button(_('Enable at boot'), 'positive', 'enable'),
-				this.button(_('Turn off & restore'), 'reset', 'stop')
-			])
+	// apply/restore/boot buttons; without a status only the ones that need none
+	buttons(st) {
+		return E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:.4em;margin-top:1em' }, [
+			this.button(st.applied ? _('Re-apply') : _('Apply'), 'apply', 'start'),
+			this.button(_('Turn off & restore'), 'reset', 'stop'),
+			st.boot == null ? '' : st.boot
+				? this.button(_('Disable at boot'), 'negative', 'disable')
+				: this.button(_('Enable at boot'), 'positive', 'enable'),
+			this.button(_('Refresh'), 'action')
 		]);
 	},
 
-	render(data) {
-		const st = data[0];
+	// tiles plus the buttons
+	state(st) {
+		const flow = FLOW[st.flow] || FLOW.off;
 
-		return E([], [
-			update.banner(),
-			this.head(st),
-			st.applied === false && st.boot ? E('div', { 'class': 'cbi-map-descr' }, _('It starts again at the next boot. To keep it off, disable it at boot too.')) : '',
-			st.pending ? update.applyNotice(_('Some saved settings are not applied yet.')) : '',
-			st.cpus ? '' : E('div', { 'class': 'alert-message warning' }, _('Could not read the status from luci.nettune.')),
+		return E('div', { 'class': 'cbi-section' }, [
+			E('div', { 'style': 'display:grid;grid-template-columns:repeat(auto-fill,minmax(10em,1fr));gap:.6em' }, [
+				tile(_('Tuning'), badge(st.applied, st.applied ? _('Applied') : _('Not applied'))),
+				tile(_('Start at boot'), badge(st.boot, st.boot ? _('Enabled') : _('Disabled'))),
+				tile(_('CPU governor'), st.governor || _('Not available')),
+				tile(_('Packet steering'), st.applied ? STEER[st.steering] || st.steering : _('OpenWrt: %s').format(OWRT[st.packet_steering] || _('On'))),
+				tile(_('irqbalance'), IRQBALANCE[st.irqbalance] || st.irqbalance || '-'),
+				tile(_('Flow offloading'), flow[0])
+			]),
+			flow[1] ? E('div', { 'class': 'cbi-section-descr', 'style': 'margin-top:.5em' }, _('Flow offloading: %s').format(flow[1])) : '',
 			// the usual SQM pitfall: shaping only sees what is not offloaded
-			st.sqm && st.flow != 'off' ? E('div', { 'class': 'alert-message warning' },
+			st.sqm && st.flow != 'off' ? E('div', { 'class': 'alert-message warning', 'style': 'margin-top:.5em' },
 				st.flow == 'hardware'
 					? _('Hardware flow offloading bypasses SQM. Turn offloading off under Network > Firewall.')
 					: _('Software flow offloading can make SQM less accurate. If bufferbloat gets worse, turn it off under Network > Firewall.')) : '',
-			E('div', { 'class': 'cbi-section' }, tabs(st, data[2], data[1].trim()))
+			st.applied || !st.boot ? '' : E('div', { 'class': 'cbi-section-descr', 'style': 'margin-top:.5em' },
+				_('It starts again at the next boot. To keep it off, disable it at boot too.')),
+			this.buttons(st)
+		]);
+	},
+
+	// the notice, tiles and buttons
+	top(st) {
+		return [
+			st.pending ? update.applyNotice(_('Some saved settings are not applied yet.')) : '',
+			st.cpus ? this.state(st) : E('div', { 'class': 'cbi-section' }, [
+				E('div', { 'class': 'alert-message warning' }, _('Could not read the status from luci.nettune.')),
+				this.buttons({})
+			])
+		];
+	},
+
+	render(data) {
+		const status = (data[1] || '').trim();
+		const node = E('div', {}, this.top(data[0]));
+		let st = data[0];
+
+		// drawn again only when something changed, so a button is not swapped while it is used
+		poll.add(() => L.resolveDefault(callStatus(), {}).then(n => {
+			if (n.cpus && JSON.stringify(n) != JSON.stringify(st)) {
+				st = n;
+				dom.content(node, this.top(st));
+			}
+		}), 10);
+
+		return E([], [
+			update.banner(),
+			E('h2', 'nettune'),
+			E('div', { 'class': 'cbi-map-descr' },
+				_('Spreads network load over the CPU cores.')),
+			node,
+			E('div', { 'class': 'cbi-section' }, [
+				E('h3', _('Diagnostics')),
+				status ? tabs(status, data[2], () => st) : E('em', _('Could not run /usr/sbin/nettune-status.'))
+			])
 		]);
 	},
 
