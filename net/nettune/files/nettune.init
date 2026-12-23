@@ -106,9 +106,10 @@ nic_get() {
 					print (r == "on" ? "on" : "off"), (t == "on" ? "on" : "off"), (a == "off" ? "off" : "on") }'
 			return ;;
 		# unknown while the port can't answer yet (r8169 before it opens), so it is still set;
-		# otherwise the status alone, as some drivers keep listing advertised modes when off
+		# otherwise the status alone, as some drivers keep listing advertised modes when off.
+		# By its value, as ethtool 6.15 (OpenWrt 25.12) prints it without the "EEE status:" label
 		eee)   v=$("$ETHTOOL" --show-eee "$1" 2>/dev/null) || { echo unknown; return; }
-			echo "$v" | grep -q 'EEE status: enabled' ;;
+			echo "$v" | grep -q 'enabled - ' ;;
 		gro)   "$ETHTOOL" -k "$1" 2>/dev/null | grep -q '^generic-receive-offload: on' ;;
 	esac && echo on || echo off
 }
@@ -137,21 +138,13 @@ nic_put() {
 	nic_set "$1" "$2" "$3" && nic="$nic $2=$3" && made "$1" "$2=$3"
 }
 
-# $1=port $2=eee|pause|gro: its setting, with auto worked out for the port: EEE off where it can
-# do 2.5G or more (known to drop links there), pause off while a shaper runs; else as it was (keep).
-# A shaper once seen (#shaper in the snapshot) counts until an Apply finds none: it goes with a
-# PPPoE that drops, and pause back on would re-negotiate the link and drop it again.
-# Nothing while the port can't say what it can do (r8169 before it opens): its ifup asks again
+# $1=port $2=eee|pause|gro: its setting, with pause=auto worked out: off while a shaper runs, else
+# as it was (keep). A shaper once seen (#shaper in the snapshot) counts until an Apply finds none: it
+# goes with a PPPoE that drops, and pause back on would re-negotiate the link and drop it again
 nic_want() {
 	local v
 	eval "v=\$$2"
-	[ "$v" = auto ] && case "$2" in
-		eee)
-			v=$(nt_speeds "$1")
-			[ -n "$v" ] || return 0
-			[ "${v##* }" -ge 2500 ] && v=off || v=keep ;;
-		pause) { grep -qx '#shaper' "$STATE" || { [ -n "$look" ] && nt_shaper; }; } && v=off || v=keep ;;
-	esac
+	[ "$2$v" = pauseauto ] && { { grep -qx '#shaper' "$STATE" || { [ -n "$look" ] && nt_shaper; }; } && v=off || v=keep; }
 	echo "$v"
 }
 
@@ -353,7 +346,7 @@ load_config() {
 	config_get irq_pin main irq_pin fast
 	config_get irq_pin_cpus main irq_pin_cpus
 	config_get irq_map main irq_map
-	config_get eee main eee auto
+	config_get eee main eee keep
 	config_get pause main pause auto
 	config_get gro main gro keep
 	config_get nic_ports main nic_ports

@@ -17,7 +17,7 @@ nt_sysctl() { echo "/proc/sys/$(echo "$1" | tr . /)"; }
 # the settings Apply uses, without those only LuCI reads (a change there needs no re-apply)
 nt_conf() { uci -q show nettune | grep -v '\.update_check='; }
 
-# a traffic shaper runs on any interface, whatever set it up (SQM, qosify, QoS-Ex, a tc script): a qdisc
+# a traffic shaper runs on any interface, whatever set it up (SQM, qosify, a tc script): a qdisc
 # that is neither one the kernel uses by itself nor an ingress hook, or one with a bandwidth set
 nt_shaper() {
 	tc qdisc show 2>/dev/null | awk -v d="$(cat /proc/sys/net/core/default_qdisc 2>/dev/null)" '
