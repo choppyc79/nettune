@@ -114,7 +114,7 @@ events() { vm "b=\$(logread -e nettune | grep -c 're-applied'); $1; sleep 8; ech
 vm 'uci set nettune.main.packet_steering=off; uci commit nettune; /etc/init.d/nettune restart; ifup wan; sleep 8'
 eq 'pppoe-like device keeps appearing: re-applies' "$(events 'for i in 1 2 3; do ip link add nt0 type bridge; sleep 1; ip link del nt0; done')" 0
 eq 'ifup, nothing changed: re-applies' "$(events 'ifup wan')" 0
-eq 'port opened later: re-applies' "$(events 'ifdown wan; ifdown wan6; sleep 2; /etc/init.d/nettune start; grep -q "eth1 up=0" /var/run/nettune.snap && ifup wan')" 1
+eq 'port opened later: re-applies' "$(events 'ifdown wan; ifdown wan6; sleep 2; /etc/init.d/nettune start; grep -q "^eth1 .*up=0" /var/run/nettune.snap && ifup wan')" 1
 # shellcheck disable=SC2016
 eq 'ifup, masks lost: re-applies' "$(events 'for q in /sys/class/net/eth1/queues/tx-*/xps_cpus; do echo 0 >$q; done; ifup wan')" 1
 chk 'ifup, masks lost: xps back on eth1' "p=eth1; $xps"
@@ -124,8 +124,9 @@ vm 'cat >/usr/sbin/ethtool; chmod +x /usr/sbin/ethtool' <<'EOF'
 case "$1" in
 	--show-eee) echo "EEE status: $(cat "/tmp/eee.$2" 2>/dev/null || echo enabled)" ;;
 	--set-eee) if [ "$4" = off ]; then echo disabled; else echo enabled; fi >"/tmp/eee.$2" ;;
-	-a) p=$(cat "/tmp/pause.$2" 2>/dev/null || echo on); printf 'RX:\t%s\nTX:\t%s\n' "$p" "$p" ;;
-	-A) echo "$4" >"/tmp/pause.$2" ;;
+	-a) p=$(cat "/tmp/pause.$2" 2>/dev/null || echo on); printf 'Autonegotiate:\ton\nRX:\t%s\nTX:\t%s\n' "$p" "$p" ;;
+	# /tmp/stubborn: a driver that takes the setting, drops the link and keeps neither
+	-A) echo "$2" >>/tmp/sets; [ -e /tmp/stubborn ] || echo "$6" >"/tmp/pause.$2" ;;
 	-*) ;;
 	*) m='100baseT/Full 1000baseT/Full'; [ "$1" = eth1 ] && m="$m 2500baseT/X"
 		printf '\tSupported link modes:   %s\n\tSupported pause frame use: No\n' "$m" ;;
@@ -162,6 +163,16 @@ eq 'auto pause: shaper gone with the link: re-applies' "$(events 'rm /tmp/shaper
 eq 'auto pause: still off' "$(nic -a RX)" 'off off'
 vm '/etc/init.d/nettune start; sleep 3'
 eq 'auto pause: back on Apply without a shaper' "$(nic -a RX)" 'on on'
+# a port already at pause off, and a driver that does not keep it: no re-apply, no link drop per event
+vm 'touch /tmp/stubborn; echo off >/tmp/pause.eth1; echo "qdisc htb 1: dev pppoe-wan root" >/tmp/shaper; : >/tmp/sets; /etc/init.d/nettune start; sleep 3'
+eq 'pause not kept: one try on Apply' "$(vm 'xargs </tmp/sets')" eth0
+eq 'pause not kept, shaper comes and goes: re-applies' "$(events 'for i in 1 2; do rm -f /tmp/shaper; ifup wan; sleep 13; echo "qdisc htb 1: dev pppoe-wan root" >/tmp/shaper; ifup wan; sleep 13; done')" 0
+# shellcheck disable=SC2016
+eq 'pause not kept, forced re-apply: no new try' "$(vm 'for q in /sys/class/net/eth0/queues/tx-*/xps_cpus; do echo 0 >$q; done; NT_WHY=test /etc/init.d/nettune reload; xargs </tmp/sets')" eth0
+vm 'rm -f /tmp/stubborn /tmp/shaper /tmp/pause.eth1'
+vm 'ifdown wan; ifdown wan6; sleep 2; echo off >/tmp/pause.eth1; echo "qdisc htb 1: dev x root" >/tmp/shaper; : >/tmp/sets; /etc/init.d/nettune start; sleep 3'
+chk 'pause reads off without a link: still set' 'grep -q eth1 /tmp/sets'
+vm 'rm -f /tmp/shaper /tmp/pause.eth1; ifup wan; ifup wan6; sleep 8; /etc/init.d/nettune start; sleep 3'
 vm 'uci set nettune.main.link_speed=2500; uci commit nettune; /etc/init.d/nettune restart; sleep 3'
 eq 'fixed speed: only on the port that can do it' "$(vm "uci show network | sed -n \"s/.*\\.speed='\\(.*\\)'/\\1/p\" | xargs; sed -n 's/^#link \\([^ ]*\\) .*/\\1/p' /etc/nettune.state | xargs")" "2500
 eth1"
