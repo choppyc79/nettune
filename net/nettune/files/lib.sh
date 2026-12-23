@@ -15,15 +15,15 @@ ct_tcp=net.netfilter.nf_conntrack_tcp_timeout_established"
 nt_sysctl() { echo "/proc/sys/$(echo "$1" | tr . /)"; }
 
 # the settings Apply uses, without those only LuCI reads (a change there needs no re-apply)
-# and whether SQM is on while automatic flow control follows it
-nt_conf() {
-	uci -q show nettune | grep -v '\.update_check='
-	[ "$(uci -q get nettune.main.pause || echo auto)" = auto ] && nt_sqm && echo sqm
-	return 0
-}
+nt_conf() { uci -q show nettune | grep -v '\.update_check='; }
 
-# an enabled SQM queue on any interface
-nt_sqm() { uci -q show sqm | grep -q "\.enabled='1'"; }
+# a traffic shaper runs on any interface, whatever set it up (SQM, qosify, QoS-Ex, a tc script): a qdisc
+# that is neither one the kernel uses by itself nor an ingress hook, or one with a bandwidth set
+nt_shaper() {
+	tc qdisc show 2>/dev/null | awk -v d="$(cat /proc/sys/net/core/default_qdisc 2>/dev/null)" '
+		/ bandwidth [0-9]/ || ($2 != d && $2 !~ /^(noop|noqueue|mq|fq_codel|pfifo_fast|ingress|clsact)$/) { f = 1 }
+		END { exit !f }'
+}
 
 # speeds in Mb/s port $1 supports, slowest first, from its link modes (needs ethtool)
 nt_speeds() {

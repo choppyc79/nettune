@@ -122,7 +122,9 @@ nic_put() {
 }
 
 # $1=port $2=eee|pause|gro: its setting, with auto worked out for the port: EEE off where it can
-# do 2.5G or more (known to drop links there), pause off while SQM shapes; else as it was (keep).
+# do 2.5G or more (known to drop links there), pause off while a shaper runs; else as it was (keep).
+# Pause once off stays off on hotplug events and at boot: the shaper goes with a PPPoE that drops,
+# and pause back on would re-negotiate the link and drop it again. Apply looks afresh.
 # Nothing while the port can't say what it can do (r8169 before it opens): its ifup asks again
 nic_want() {
 	local v
@@ -132,7 +134,11 @@ nic_want() {
 			v=$(nt_speeds "$1")
 			[ -n "$v" ] || return 0
 			[ "${v##* }" -ge 2500 ] && v=off || v=keep ;;
-		pause) nt_sqm && v=off || v=keep ;;
+		pause)
+			v=keep
+			if nt_shaper || { [ -n "$NT_WHY$booting" ] && [ "$NT_WHY" != LuCI ] && grep -q "^#nic $1 pause " "$STATE"; }; then
+				v=off
+			fi ;;
 	esac
 	echo "$v"
 }
@@ -543,8 +549,10 @@ start_service() {
 
 # Save & Apply in LuCI (or reload_config) re-applies while the service is started
 service_triggers() {
-	# sqm: automatic flow control follows it
-	procd_add_reload_trigger nettune sqm
+	procd_add_reload_trigger nettune
+	# shapers start after an ifup or a change of their settings: look again once that has settled
+	procd_add_raw_trigger "interface.*" 10000 /usr/bin/env NT_WHY="interface event" /etc/init.d/nettune reload
+	procd_add_raw_trigger "config.change" 10000 /usr/bin/env NT_WHY="config event" /etc/init.d/nettune reload
 }
 
 # the same as start with one log line: Save & Apply, and the hotplug scripts (they set NT_WHY)
