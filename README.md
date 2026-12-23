@@ -13,7 +13,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Setting | Default | Meaning |
 |---|---|---|
 | Packet steering | Automatic | Software steering on every physical Ethernet port, except ports whose hardware RSS already has an RX queue per CPU. Can be forced on for every port, or off. |
-| Receive CPUs (RPS) | all CPUs | All CPUs, the fast cores only, or a list you tick. On an R6S, "fast cores only" is the `f0` mask. |
+| Receive CPUs (RPS) | all CPUs | All CPUs, the fast cores only, or a list you tick. |
 | Send CPUs (XPS) | all CPUs | Same choices. The CPUs are spread over the port's TX queues, so it only matters on ports with more than one. |
 
 **CPU & interrupts**
@@ -24,14 +24,14 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Port interrupts | Automatic | Automatic picks for the router: irqbalance when it is installed and a port uses hardware RSS; otherwise, where some cores are faster than others, each port interrupt goes to its own fast core (as sharing across the fast cores does); otherwise the router's own setup stays, irqbalance included. The summary line in syslog shows the pick, e.g. `irq=auto(pin)`. The alternatives are sharing them across chosen CPUs, a CPU for each interrupt (`list irq_map 'eth0=4,7'`: the port's first interrupt on CPU 4, its second on CPU 7), always irqbalance (offered when it is installed), or leaving them as they are. `option irq 'off'` (irqbalance off, nothing pinned) still works but is no longer offered. |
 | Interrupt CPUs | fast cores | Used when sharing: each port interrupt goes to the next CPU in the list. |
 
-**Ports** (all default to Automatic; EEE and flow control need the `ethtool` package)
+**Ports** (link speed and flow control default to Automatic, EEE to the firmware's own setting; EEE and flow control need the `ethtool` package)
 
 | Setting | Meaning |
 |---|---|
 | Ports | The ports the settings below apply to; none selected means all. |
 | Link speed | Automatic (`keep`) leaves it to auto-negotiation, which runs each port at the fastest speed both ends support, and undoes a fixed speed nettune set earlier; a speed set by hand in `/etc/config/network` is left alone. A fixed speed advertises only that speed at full duplex, e.g. hold a 2.5G port at 1 Gb/s. Set as `speed`/`duplex` on the port's netifd device section (one is added if the port has none), so it holds across reboots and re-plugs; Restore puts the section back. The link stays down if the other end does not support it, so only use it for a link that is unstable at its full speed. With `ethtool` the list shows only speeds the ports support, and a port that cannot do the chosen speed is skipped. |
-| Energy Efficient Ethernet | Automatic turns it off on ports that can do 2.5G or more, where it is known to cause link drops, and leaves the others alone. Or on, off, do not change. Changing it re-negotiates the link. |
-| Flow control (pause frames) | Automatic turns it off when a traffic shaper runs on any interface, whatever set it up (SQM, qosify, QoS-Ex, a `tc` script): any queue discipline other than the kernel's own defaults, such as `cake`, `htb` or `hfsc`. It is checked at Apply and about 10 seconds after an interface or settings change, so the link re-negotiates once when a shaper is first found. It then stays off, also across reboots, until an Apply finds no shaper. EEE, flow control and link speed are each set once per Apply or boot: a driver that does not keep one is not asked again on network events, as each try would drop the link. If one is lost after a network restart or a cable re-plug (Intel `igb` turns receiving pause back on), press Apply. Or on, off, do not change. Changing it re-negotiates the link. |
+| Energy Efficient Ethernet | Default (`keep`) leaves it as the firmware has it, usually on. Turn it off if a link keeps dropping, which some 2.5G ports are known for. Changing it re-negotiates the link. |
+| Flow control (pause frames) | Automatic turns it off when a traffic shaper runs on any interface, whatever set it up (SQM, qosify, a `tc` script): any queue discipline other than the kernel's own defaults, such as `cake`, `htb` or `hfsc`. It is checked at Apply and about 10 seconds after an interface or settings change, so the link re-negotiates once when a shaper is first found. It then stays off, also across reboots, until an Apply finds no shaper. EEE, flow control and link speed are each set once per Apply or boot: a driver that does not keep one is not asked again on network events, as each try would drop the link. If one is lost after a network restart or a cable re-plug (Intel `igb` turns receiving pause back on), press Apply. Or default, on, off. Changing it re-negotiates the link. |
 
 **Connections** (all empty by default, which leaves the value alone)
 
@@ -47,8 +47,8 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Setting | Default | Meaning |
 |---|---|---|
 | Receive flow steering (RFS) | Light (128) | Flows per RX queue: off, 128, 1024 or 8192. Another value set with uci is kept and shown. Only helps traffic that ends on the router itself. |
-| OpenWrt's own packet steering | turned off | It rewrites the masks on network events. With "Do not change" and OpenWrt's steering on, nettune puts its own back each time, with a log line. |
-| Receive offload (GRO) | do not change | On or off, on the ports selected on the Ports tab. Needs `ethtool`. |
+| OpenWrt's own packet steering | turned off | It rewrites the masks on network events. With "Default" and OpenWrt's steering on, nettune puts its own back each time, with a log line. |
+| Receive offload (GRO) | default | On or off, on the ports selected on the Ports tab. Needs `ethtool`. |
 | Backlog queue length | empty | `net.core.netdev_max_backlog` |
 | Packets per poll round | empty | `net.core.netdev_budget` |
 | Poll round time limit | empty | `net.core.netdev_budget_usecs` |
@@ -57,7 +57,7 @@ Each Connections and kernel limit field shows the value in effect as its placeho
 
 A port counts as hardware RSS when it has more than one RX queue and at least one MSI interrupt vector per RX queue. That is detected per port, so there is no driver list to keep.
 
-Automatic steering leaves RPS off on such a port only when it has at least one RX queue per CPU, where the hardware already reaches every core. With fewer queues than CPUs, for example a 4-queue `r8125` port on the 8-core R6S, the port gets RPS and RFS as well, so the chosen receive CPUs still apply. XPS is set on every port unless steering is off.
+Automatic steering leaves RPS off on such a port only when it has at least one RX queue per CPU, where the hardware already reaches every core. With fewer queues than CPUs, for example a 4-queue `r8125` port on an 8-core router, the port gets RPS and RFS as well, so the chosen receive CPUs still apply. XPS is set on every port unless steering is off.
 
 Fast cores are the CPUs within 10% of the best `cpu_capacity` (or top frequency where the kernel reports no capacity). On a router whose cores are all the same, that is every CPU.
 
@@ -65,7 +65,7 @@ Physical Ethernet ports are the network devices that have a driver and no device
 
 On a router with a DSA switch, the only such port is usually the switch's CPU link (often `eth0`): packet steering and interrupts there cover all switch ports, but the switch ports themselves (`lan1`, `wan`, ...) get no port features or link speed. Select ports on the Ports tab rather than leaving it at all ports: the CPU link is a fixed link, so the kernel refuses a different speed there and EEE or flow control usually has no effect.
 
-The first Apply saves what it finds. Restore puts back only what Apply changed: governor (per CPU), packet steering, irqbalance, pinned interrupts (to their own CPUs), kernel limits including `rps_sock_flow_entries`, port features (flow control RX and TX each) and link speed, and it resets the queues; where OpenWrt's packet steering runs, it then re-applies its own masks. Setting one of these back to "Do not change" puts its old value back at the next Apply or Save & Apply, without a Restore. Restart re-applies in place, without the restore in between.
+The first Apply saves what it finds. Restore puts back only what Apply changed: governor (per CPU), packet steering, irqbalance, pinned interrupts (to their own CPUs), kernel limits including `rps_sock_flow_entries`, port features (flow control RX and TX each) and link speed, and it resets the queues; where OpenWrt's packet steering runs, it then re-applies its own masks. Setting one of these back to "Default" puts its old value back at the next Apply or Save & Apply, without a Restore. Restart re-applies in place, without the restore in between.
 
 Kernel limits are written once per Apply. Anything that re-runs `/etc/init.d/sysctl` afterwards, such as a package installing a `sysctl.d` file, puts OpenWrt's values back until the next Apply or Save & Apply.
 
