@@ -13,6 +13,7 @@ LIVE=/var/run/nettune.applied
 OFF=/var/run/nettune.restored
 CONF=/var/run/nettune.conf
 SNAP=/var/run/nettune.snap
+TRIED=/var/run/nettune.tried
 ETHTOOL=$(command -v ethtool)
 
 on() { [ -x "/etc/init.d/$1" ] && "/etc/init.d/$1" enabled && echo 1 || echo 0; }
@@ -86,11 +87,23 @@ sysctl_put() {
 	esac
 }
 
-# $1=port $2=eee|pause|gro -> on|off (pause: "rx tx", each on|off)
+# true for a re-apply nobody asked for: hotplug, an event, boot
+auto() { [ -n "$NT_WHY$booting" ] && [ "$NT_WHY" != LuCI ]; }
+
+# $1=port $2=setting: one that re-negotiates the link. Once made, only an Apply makes it again:
+# where a driver does not keep it, each retry would drop the link, and a PPPoE on it, in a loop.
+# By ifindex, as a port plugged in again starts afresh
+tried() { auto && grep -qxF "$1 $(cat "/sys/class/net/$1/ifindex") $2" "$TRIED" 2>/dev/null; }
+made() { echo "$1 $(cat "/sys/class/net/$1/ifindex") $2" >>"$TRIED"; }
+
+# $1=port $2=eee|pause|gro -> on|off (pause: "rx tx autoneg", each on|off)
 nic_get() {
 	case "$2" in
+		# without a link, negotiated pause reads off (r8169) whatever it will be: count it as on
 		pause) "$ETHTOOL" -a "$1" 2>/dev/null |
-			awk '/^RX:/ { r = $2 } /^TX:/ { t = $2 } END { print (r == "on" ? "on" : "off"), (t == "on" ? "on" : "off") }'
+			awk -v up="$(cat "/sys/class/net/$1/carrier" 2>/dev/null)" '/^Auto/ { a = $2 } /^RX:/ { r = $2 } /^TX:/ { t = $2 }
+				END { if (up != 1 && a != "off") r = t = "on"
+					print (r == "on" ? "on" : "off"), (t == "on" ? "on" : "off"), (a == "off" ? "off" : "on") }'
 			return ;;
 		# unknown while the port can't answer yet (r8169 before it opens), so it is still set;
 		# otherwise the status alone, as some drivers keep listing advertised modes when off
@@ -100,12 +113,15 @@ nic_get() {
 	esac && echo on || echo off
 }
 
-# $1=port $2=eee|pause|gro $3=on|off (pause: $3=rx $4=tx, tx as rx when not given)
+# $1=port $2=eee|pause|gro $3=on|off (pause: $3=rx $4=tx $5=autoneg; just rx: all three; no $5, from before 3.4: on)
 nic_set() {
 	case "$2" in
 		# off also stops advertising it, or the link partner can still negotiate it
 		eee)   if [ "$3" = off ]; then "$ETHTOOL" --set-eee "$1" eee off advertise 0; else "$ETHTOOL" --set-eee "$1" eee on; fi ;;
-		pause) "$ETHTOOL" -A "$1" rx "$3" tx "${4:-$3}" ;;
+		# with its autoneg left on, some drivers (igb, igc) ignore rx and tx; others refuse autoneg
+		pause)
+			set -- "$1" "$3" "${4:-$3}" "${5:-${4:+on}}"
+			"$ETHTOOL" -A "$1" autoneg "${4:-$2}" rx "$2" tx "$3" || "$ETHTOOL" -A "$1" rx "$2" tx "$3" ;;
 		gro)   "$ETHTOOL" -K "$1" gro "$3" ;;
 	esac >/dev/null 2>&1
 }
@@ -113,18 +129,18 @@ nic_set() {
 # $1=port $2=feature $3=on|off: change it only if it differs (EEE and pause re-negotiate the link),
 # and keep the old value in the snapshot as a "#nic" line
 nic_put() {
-	local cur want=$3
-	[ "$2" = pause ] && want="$3 $3"
+	local cur
 	cur=$(nic_get "$1" "$2")
-	[ "$cur" = "$want" ] && return 0
+	case "$cur" in "$3"|"$3 $3 "*) return 0 ;; esac
+	[ "$2" != gro ] && tried "$1" "$2=$3" && return 0
 	[ "$cur" = unknown ] || grep -q "^#nic $1 $2 " "$STATE" || echo "#nic $1 $2 $cur" >>"$STATE"
-	nic_set "$1" "$2" $want && nic="$nic $2=$3"
+	nic_set "$1" "$2" "$3" && nic="$nic $2=$3" && made "$1" "$2=$3"
 }
 
 # $1=port $2=eee|pause|gro: its setting, with auto worked out for the port: EEE off where it can
 # do 2.5G or more (known to drop links there), pause off while a shaper runs; else as it was (keep).
-# Pause once off stays off on hotplug events and at boot: the shaper goes with a PPPoE that drops,
-# and pause back on would re-negotiate the link and drop it again. Apply looks afresh.
+# A shaper once seen (#shaper in the snapshot) counts until an Apply finds none: it goes with a
+# PPPoE that drops, and pause back on would re-negotiate the link and drop it again.
 # Nothing while the port can't say what it can do (r8169 before it opens): its ifup asks again
 nic_want() {
 	local v
@@ -134,31 +150,29 @@ nic_want() {
 			v=$(nt_speeds "$1")
 			[ -n "$v" ] || return 0
 			[ "${v##* }" -ge 2500 ] && v=off || v=keep ;;
-		pause)
-			v=keep
-			if nt_shaper || { [ -n "$NT_WHY$booting" ] && [ "$NT_WHY" != LuCI ] && grep -q "^#nic $1 pause " "$STATE"; }; then
-				v=off
-			fi ;;
+		pause) { grep -qx '#shaper' "$STATE" || { [ -n "$look" ] && nt_shaper; }; } && v=off || v=keep ;;
 	esac
 	echo "$v"
 }
 
 # irq=auto: irqbalance where a port has hardware RSS, else each port interrupt on its own fast
-# core where the CPUs differ, else the router's own setup
+# core where the CPUs differ, else the router's own setup (keep)
 irq_auto() {
 	local dev
 	[ -x /etc/init.d/irqbalance ] && for dev in $(nt_ports); do
 		nt_rss "$dev" && echo irqbalance && return
 	done
-	[ "$(nt_fast | wc -l)" -lt "$(nt_cpus | wc -l)" ] && echo pin || echo off
+	[ "$(nt_fast | wc -l)" -lt "$(nt_cpus | wc -l)" ] && echo pin || echo keep
 }
 
 # boot: lan can come up before the other ports have opened (r8169 attaches its PHY on open),
 # and EEE, pause and speed can't be set until then; wait up to 5s in all for the selected ports
+# that the network config uses
 nic_wait() {
 	local dev t=5
 	for dev in $(nt_ports); do
 		case " ${nic_ports:-$dev} " in *" $dev "*) ;; *) continue ;; esac
+		uci -q show network | grep -qwF "$dev" || continue
 		while [ "$t" -gt 0 ] && [ $(($(cat "/sys/class/net/$dev/flags") & 1)) = 0 ]; do
 			sleep 1
 			t=$((t - 1))
@@ -203,12 +217,6 @@ link_back() {
 	net=1
 }
 
-# $1=port: the speeds it advertises, as "1000base" lines
-adv_modes() {
-	"$ETHTOOL" "$1" 2>/dev/null | sed -n '/Advertised link modes/,/Advertised pause/p' |
-		grep -o '[0-9]*base' | sort -u
-}
-
 # $1=port $2=speed in Mb/s ('-' = every speed it supports): set what the PHY advertises with
 # ethtool where netifd's setting has not reached it (seen on r8169), only if it differs, as
 # this re-negotiates the link
@@ -221,7 +229,8 @@ link_adv() {
 			sed -n '/Supported link modes/,/Supported pause/p' | grep -o '[0-9]*base[^ ]*' | sed 's/$/ on/') ||
 			"$ETHTOOL" -s "$1" autoneg on
 	else
-		[ "$(adv_modes "$1")" = "${2}base" ] ||
+		[ "$("$ETHTOOL" "$1" 2>/dev/null | sed -n '/Advertised link modes/,/Advertised pause/p' |
+			grep -o '[0-9]*base' | sort -u)" = "${2}base" ] ||
 			"$ETHTOOL" -s "$1" speed "$2" duplex full autoneg on
 	fi >/dev/null 2>&1
 }
@@ -365,7 +374,7 @@ load_config() {
 # meanwhile counts as changed and its ifup re-applies
 ups() {
 	local dev
-	for dev in $(nt_ports); do echo "$dev up=$(($(cat "/sys/class/net/$dev/flags") & 1))"; done
+	for dev in $(nt_ports); do echo "$dev $(cat "/sys/class/net/$dev/ifindex") up=$(($(cat "/sys/class/net/$dev/flags") & 1))"; done
 }
 
 # what start sets, as it is now (needs load_config). Recorded after each apply, so a hotplug
@@ -385,10 +394,9 @@ snap() {
 			for i in $(nt_irqs "$dev"); do echo "$i $(cat "/proc/irq/$i/smp_affinity_list" 2>/dev/null)"; done ;;
 		esac
 		[ -n "$ETHTOOL" ] || continue
-		for f in eee pause gro; do
-			case "$(nic_want "$dev" "$f")" in on|off) echo "$f $(nic_get "$dev" "$f")" ;; esac
-		done
-		[ "$link_speed" = keep ] || adv_modes "$dev"
+		# not what the port reports for these two: pause changes with each negotiation
+		echo "eee=$(nic_want "$dev" eee) pause=$(nic_want "$dev" pause)"
+		case "$gro" in on|off) nic_get "$dev" gro ;; esac
 	done
 }
 
@@ -401,7 +409,10 @@ start_service() {
 	procd_lock
 	load_config
 	save_state
+	auto || { : >"$TRIED"; sed -i '/^#shaper$/d' "$STATE"; }
 	[ -n "$booting" ] && [ -n "$ETHTOOL" ] && [ "$eee$pause$link_speed" != keepkeepkeep ] && nic_wait
+	# decided once, so every port gets the same; reload looks again
+	[ "$pause" = auto ] && ! grep -qx '#shaper' "$STATE" && nt_shaper && echo '#shaper' >>"$STATE"
 	rpsmask=$(nt_mask $(nt_pick "$rps" "$rps_cpus"))
 	xpslist=$(nt_pick "$xps" "$xps_cpus")
 	irqlist=$(nt_pick "$irq_pin" "$irq_pin_cpus")
@@ -452,7 +463,10 @@ start_service() {
 		fi
 	done
 	net_apply
-	for v in $adv; do link_adv "${v%%=*}" "${v#*=}"; done
+	for v in $adv; do
+		tried "${v%%=*}" "speed=${v#*=}" && continue
+		link_adv "${v%%=*}" "${v#*=}" && made "${v%%=*}" "speed=${v#*=}"
+	done
 
 	# truncated, never removed: the hotplug scripts go by whether it exists
 	irq_reset
@@ -563,7 +577,7 @@ reload_service() {
 	[ -n "$NT_WHY" ] && [ -e "$OFF" ] && return 0
 	# nothing to do: no setting the tuning uses was saved and, on a hotplug event, all still in place
 	[ "$(nt_conf)" = "$(cat "$CONF" 2>/dev/null)" ] &&
-		{ [ -z "$NT_WHY" ] || [ "$(ups; snap)" = "$(cat "$SNAP" 2>/dev/null)" ]; } && return 0
+		{ [ -z "$NT_WHY" ] || [ "$(look=1; ups; snap)" = "$(cat "$SNAP" 2>/dev/null)" ]; } && return 0
 	quiet="re-applied (${NT_WHY:-config changed})"
 	start
 }
@@ -589,7 +603,7 @@ stop_service() {
 	procd_lock
 	irq_reset
 	board_irq 0
-	rm -f "$LIVE" "$CONF" "$SNAP"
+	rm -f "$LIVE" "$CONF" "$SNAP" "$TRIED"
 	: >"$OFF"
 
 	# queues back to kernel defaults; OpenWrt's packet steering re-applies its own below
