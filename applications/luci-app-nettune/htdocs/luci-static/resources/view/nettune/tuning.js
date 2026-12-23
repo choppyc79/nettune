@@ -39,7 +39,7 @@ return view.extend({
 	// Save & Apply only re-applies while tuning is applied, so say when it is not
 	notice(st) {
 		return st.applied === false
-			? update.applyNotice(_('nettune is not applied, so Save & Apply only saves your settings.'))
+			? update.applyNotice(_('nettune is not applied: Save & Apply only saves.'))
 			: st.pending ? update.applyNotice(_('Some saved settings are not applied yet.')) : '';
 	},
 
@@ -77,12 +77,13 @@ return view.extend({
 			return o;
 		};
 
+		// Default leaves the firmware's own state; Automatic (auto) is only for what nettune works out
 		const keep = function(tab, name, title, descr, auto) {
 			let o = s.taboption(tab, form.ListValue, name, title, descr);
 
 			if (auto)
 				o.value('auto', _('Automatic (recommended)'));
-			o.value('keep', _('Do not change'));
+			o.value('keep', _('Default'));
 			o.value('on', _('On'));
 			o.value('off', _('Off'));
 			o.default = auto ? 'auto' : 'keep';
@@ -93,7 +94,7 @@ return view.extend({
 		// an optional kernel setting within a sane range; the placeholder is the value in effect now
 		const limit = function(tab, name, title, descr, min, max) {
 			let o = s.taboption(tab, form.Value, name, title,
-				_('%s Allowed: %d to %d. Leave blank for the router\'s own value.').format(descr, min, max));
+				_('%s %d to %d; blank: router default.').format(descr, min, max));
 
 			o.datatype = 'range(%d,%d)'.format(min, max);
 			o.optional = true;
@@ -103,7 +104,7 @@ return view.extend({
 		};
 
 		m = new form.Map('nettune', _('Tuning'),
-			_('How nettune tunes this router. The defaults suit most routers.'));
+			_('The defaults suit most routers. "Default" keeps the firmware\'s own setting.'));
 
 		s = m.section(form.NamedSection, 'main', 'nettune');
 		s.tab('steer', _('Packet steering'));
@@ -123,41 +124,41 @@ return view.extend({
 		};
 
 		o = s.taboption('steer', form.ListValue, 'steering', _('Packet steering'),
-			_('Shares packet work between the CPUs. Automatic leaves receiving to the hardware on ports that already reach every CPU.'));
+			_('Shares packet work between the CPUs.'));
 		o.value('auto', _('Automatic (recommended)'));
 		o.value('on', _('On for every port'));
 		o.value('off', _('Off'));
 		o.default = 'auto';
 
 		pick('steer', 'rps', _('Receive CPUs (RPS)'),
-			_('CPUs that handle incoming packets.'), [ 'steering', 'auto', 'on' ]);
+			_('CPUs for incoming packets.'), [ 'steering', 'auto', 'on' ]);
 
 		pick('steer', 'xps', _('Send CPUs (XPS)'),
-			_('CPUs that handle outgoing packets. Only used on ports with more than one TX queue.'), [ 'steering', 'auto', 'on' ]);
+			_('CPUs for outgoing packets, on ports with several TX queues.'), [ 'steering', 'auto', 'on' ]);
 
 		/* CPU and interrupts */
 
 		// without cpufreq there is nothing to choose, and start leaves the governor alone
 		if (st.governors) {
 			o = s.taboption('cpu', form.ListValue, 'governor', _('CPU governor'),
-				_('How CPU speed is managed. Performance is steadiest for network traffic. Now: %s.').format(st.governor));
+				_('Performance is steadiest for network traffic. Now: %s.').format(st.governor));
 			st.governors.split(/\s+/).filter(g => g).forEach(g => o.value(g));
-			o.value('keep', _('Do not change'));
+			o.value('keep', _('Default'));
 			o.default = 'performance';
 		}
 		else {
 			o = s.taboption('cpu', form.DummyValue, '_governor', _('CPU governor'));
-			o.cfgvalue = () => _('No CPU frequency scaling on this device, so nothing to set.');
+			o.cfgvalue = () => _('Not available on this device.');
 		}
 
 		// the help text follows the choice
 		const irqHelp = {
-			auto: _('Picks what suits this router: irqbalance for ports with hardware RSS, or a fast core for each interrupt, or the router\'s own setup.'),
-			pin: _('Port interrupts take turns over the CPUs below. Fast cores are the usual pick.'),
-			map: _('Pick the CPU for each interrupt. Give each busy port its own fast core.'),
-			irqbalance: _('irqbalance moves interrupts between CPUs as the load changes.'),
-			off: _('Turns irqbalance off and leaves interrupts where they are.'),
-			keep: _('nettune does not touch interrupts.')
+			auto: _('Picks what suits this router.'),
+			pin: _('Spreads port interrupts over the CPUs below.'),
+			map: _('Give each busy port its own CPU.'),
+			irqbalance: _('Moves interrupts between CPUs as the load changes.'),
+			off: _('Leaves interrupts where they are.'),
+			keep: _('Leaves them to the firmware.')
 		};
 		const irqNow = uci.get('nettune', 'main', 'irq') || 'auto';
 
@@ -170,7 +171,7 @@ return view.extend({
 		// no longer offered, still shown where it is set
 		if (irqNow == 'off')
 			o.value('off', _('irqbalance off, no pinning'));
-		o.value('keep', _('Leave as they are'));
+		o.value('keep', _('Default'));
 		o.default = 'auto';
 		o.onchange = (ev, sid, v) => {
 			const d = document.querySelector('#cbi-nettune-main-irq .cbi-value-description');
@@ -213,13 +214,13 @@ return view.extend({
 		if (!irqs.length) {
 			o = s.taboption('cpu', form.DummyValue, '_irqs', _('Interrupts'));
 			o.depends('irq', 'map');
-			o.cfgvalue = () => _('None found. Some drivers only show them once the port has been up.');
+			o.cfgvalue = () => _('None found. Some only show once the port has been up.');
 		}
 
 		/* port features */
 
 		o = s.taboption('nic', form.MultiValue, 'nic_ports', _('Ports'),
-			_('Ports the settings below apply to. None selected: all ports.'));
+			_('None selected: all ports.'));
 		ports.forEach(p => o.value(p.name, portLabel(p)));
 
 		// speeds any port supports; without ethtool they cannot be read, so the usual ones
@@ -227,40 +228,40 @@ return view.extend({
 			.sort((a, b) => a - b);
 
 		o = s.taboption('nic', form.ListValue, 'link_speed', _('Link speed'),
-			_('Automatic uses the fastest speed both ends support, port by port. A fixed speed can steady an unstable link, e.g. a 2.5G port held at 1 Gb/s, but the link stays down if the other end does not support it. Ports that cannot do the speed are skipped.'));
+			_('Fix a speed only to steady an unstable link; the other end must support it.'));
 		o.value('keep', _('Automatic (recommended)'));
 		(speeds.length ? speeds : [ 10, 100, 1000, 2500, 5000, 10000 ]).forEach(v => o.value(String(v), mbps(v)));
 		o.default = 'keep';
 
 		if (st.ethtool) {
 			keep('nic', 'eee', _('Energy Efficient Ethernet'),
-				_('Saves a little power, but can cause link drops on 2.5G ports. Automatic turns it off on those and leaves the others alone. The link drops for a moment when this changes.'), true);
+				_('Saves a little power. Turn off if a link keeps dropping.'));
 			keep('nic', 'pause', _('Flow control (pause frames)'),
-				_('Lets the other end pause traffic, which can work against QoS. Automatic turns it off when it finds a traffic shaper running (SQM, qosify, QoS-Ex and others). The link drops for a moment when this changes.'), true);
+				_('Lets each end pause the other. Automatic turns it off while traffic shaping (e.g. SQM) runs.'), true);
 		}
 		else {
 			o = s.taboption('nic', form.DummyValue, '_ethtool', _('More features'));
-			o.cfgvalue = () => _('Install ethtool for EEE, flow control, GRO and real port speeds.');
+			o.cfgvalue = () => _('Install ethtool for EEE, flow control and GRO.');
 		}
 
 		/* connections */
 
 		limit('ct', 'ct_udp', _('UDP timeout'),
-			_('Seconds to remember a UDP connection with no reply yet.'), 10, 3600);
+			_('Seconds, before a reply.'), 10, 3600);
 
 		limit('ct', 'ct_udp_stream', _('UDP stream timeout'),
-			_('Seconds to remember an idle game, call or VPN.'), 30, 3600);
+			_('Seconds idle, e.g. a game, call or VPN.'), 30, 3600);
 
 		limit('ct', 'ct_tcp', _('TCP timeout'),
-			_('Seconds to remember an idle TCP connection.'), 300, 432000);
+			_('Seconds idle.'), 300, 432000);
 
 		limit('ct', 'ct_max', _('Connection table size'),
-			_('Most connections tracked at once; new ones are dropped when it is full.'), 1024, 2097152);
+			_('New connections are dropped when it is full.'), 1024, 2097152);
 
 		/* expert */
 
 		o = s.taboption('expert', form.ListValue, 'rfs_flows', _('Receive flow steering (RFS)'),
-			_('Keeps a connection on the CPU running its program. Only helps traffic that ends on the router (VPN, proxy, file sharing).'));
+			_('Only helps traffic that ends on the router, e.g. VPN or file sharing.'));
 		o.value('0', _('Off'));
 		o.value('128', _('Light (default)'));
 		o.value('1024', _('Medium'));
@@ -278,23 +279,23 @@ return view.extend({
 		};
 
 		o = s.taboption('expert', form.ListValue, 'packet_steering', _('OpenWrt\'s own packet steering'),
-			_('It overwrites nettune\'s steering on network changes, so leave it off while nettune steers.'));
+			_('Overwrites nettune\'s steering, so best off.'));
 		o.value('off', _('Turn off (recommended)'));
-		o.value('keep', _('Do not change'));
+		o.value('keep', _('Default'));
 		o.default = 'off';
 
 		if (st.ethtool)
 			keep('expert', 'gro', _('Receive offload (GRO)'),
-				_('Joins received packets to save CPU. Best left on. Applies to the ports selected on the Ports tab.'));
+				_('Saves CPU. For the ports selected on the Ports tab.'));
 
 		limit('expert', 'backlog', _('Backlog queue length'),
-			_('Packets a CPU may queue before dropping.'), 100, 100000);
+			_('Packets queued per CPU before dropping.'), 100, 100000);
 
 		limit('expert', 'budget', _('Packets per poll round'),
-			_('Packets per network poll round.'), 50, 10000);
+			_('Packets.'), 50, 10000);
 
 		limit('expert', 'budget_usecs', _('Poll round time limit'),
-			_('Microseconds per network poll round.'), 500, 100000);
+			_('Microseconds.'), 500, 100000);
 
 		const note = E('div', {}, [ this.notice(st) ]);
 
@@ -315,7 +316,7 @@ return view.extend({
 				note,
 				// without the status the CPU, port and ethtool details below are missing, not absent
 				st.cpus ? '' : E('div', { 'class': 'alert-message warning' },
-					_('Could not read the status from luci.nettune, so CPUs, ports and port features may be missing below. Saved settings still apply.')),
+					_('Could not read the router status, so some options below may be missing.')),
 				node
 			]);
 		});

@@ -167,23 +167,23 @@ return view.extend({
 		const m = new form.Map('nettune', null, null);
 		const s = m.section(form.NamedSection, 'main', 'nettune');
 		const o = s.option(form.Flag, 'update_check', _('Check for updates'),
-			_('Asks GitHub once per login and shows a notice on Status > Overview and every nettune page.'));
+			_('Asks GitHub once per login.'));
 		o.default = '1';
 		o.rmempty = false;
 
 		return m.render().then(node => E([], [
 			E('h2', _('Updates & logs')),
-			E('div', { 'class': 'cbi-map-descr' }, _('Version, updates and log for nettune and its LuCI app.')),
+			E('div', { 'class': 'cbi-map-descr' }, _('For nettune and its LuCI app.')),
 			E('div', { 'class': 'cbi-section' }, [ E('h3', _('Version')), this.node ]),
 			node,
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', _('Support info')),
-				E('div', { 'class': 'cbi-section-descr' }, _('Status and log in one block, to paste into a forum post. Includes device and OpenWrt version.')),
+				E('div', { 'class': 'cbi-section-descr' }, _('Status and log to paste into a forum post.')),
 				this.support
 			]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', _('Log')),
-				E('div', { 'class': 'cbi-section-descr' }, _('nettune lines of the system log (logread -e nettune): apply, restore, reloads with what triggered them, and updates. Refreshed every 5 seconds.')),
+				E('div', { 'class': 'cbi-section-descr' }, _('From logread -e nettune, refreshed every 5 seconds.')),
 				this.log
 			])
 		]));

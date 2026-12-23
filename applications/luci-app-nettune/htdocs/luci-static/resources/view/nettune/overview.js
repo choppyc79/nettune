@@ -327,8 +327,8 @@ return view.extend({
 			// the usual SQM pitfall: shaping only sees what is not offloaded
 			st.sqm && st.flow != 'off' ? E('div', { 'class': 'alert-message warning', 'style': 'margin-top:.5em' },
 				st.flow == 'hardware'
-					? _('SQM is on with hardware flow offloading: offloaded flows bypass SQM, so it cannot shape them. Turn offloading off under Network > Firewall for SQM to work.')
-					: _('SQM is on with software flow offloading: offloaded flows skip part of the stack and can make SQM shape less accurately. If bufferbloat tests get worse, turn offloading off under Network > Firewall.')) : '',
+					? _('Hardware flow offloading bypasses SQM. Turn offloading off under Network > Firewall.')
+					: _('Software flow offloading can make SQM less accurate. If bufferbloat gets worse, turn it off under Network > Firewall.')) : '',
 			this.buttons(st)
 		]);
 	},
@@ -340,7 +340,7 @@ return view.extend({
 			update.banner(),
 			E('h2', 'nettune'),
 			E('div', { 'class': 'cbi-map-descr' },
-				_('Spreads network load over the CPU cores, using the settings on the Tuning tab. Turn off & restore puts everything back as it was; disable at boot too to keep it off.')),
+				_('Spreads network load over the CPU cores. To keep it off, turn off & restore, then disable at boot.')),
 			data[0].pending ? update.applyNotice(_('Some saved settings are not applied yet.')) : '',
 			data[0].cpus ? this.state(data[0]) : E('div', { 'class': 'cbi-section' }, [
 				E('div', { 'class': 'alert-message warning' }, _('Could not read the status from luci.nettune.')),
