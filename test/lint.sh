@@ -27,6 +27,13 @@ for f in $(git ls-files '*.json'); do
 	python3 -m json.tool "$f" /dev/null || die "JSON: $f"
 done
 
+# translations, where gettext is installed
+if command -v msgfmt >/dev/null; then
+	for f in $(git ls-files '*.po'); do
+		msgfmt -c -o /dev/null "$f" || die "translation: $f"
+	done
+fi
+
 # views end in a top-level return, so wrap them before the syntax check
 t=$(mktemp).js && trap 'rm -f "$t"' EXIT
 for f in $(git ls-files '*/resources/view/*.js'); do
