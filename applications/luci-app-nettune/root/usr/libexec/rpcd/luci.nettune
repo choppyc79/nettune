@@ -210,7 +210,8 @@ via() {
 
 running() { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
 
-# both packages in one go, as luci-app-nettune needs the same nettune version; lists are
+# both packages in one go, as luci-app-nettune needs the same nettune version, with any
+# translations installed (nothing depends on those, so they are not pulled in); lists are
 # refreshed first, under LuCI's package lock (install.sh takes that lock itself).
 # Every line goes to the system log too. The last line says how it went: "done ..." or "failed ..."
 upgrade() {
@@ -218,8 +219,8 @@ upgrade() {
 	m=$(via)
 	echo "update from LuCI: $cur, with $m"
 	case "$m" in
-		apk)  { flock 9; apk update; apk add -u nettune luci-app-nettune; } 9>/tmp/ipkg.lock ;;
-		opkg) { flock 9; opkg update; opkg upgrade nettune luci-app-nettune; } 9>/tmp/ipkg.lock ;;
+		apk)  { flock 9; apk update; apk add -u nettune luci-app-nettune $(sed -n 's/^P:\(luci-i18n-nettune-\)/\1/p' /lib/apk/db/installed); } 9>/tmp/ipkg.lock ;;
+		opkg) { flock 9; opkg update; opkg upgrade nettune luci-app-nettune $(opkg list-installed 'luci-i18n-nettune-*' | cut -d' ' -f1); } 9>/tmp/ipkg.lock ;;
 		*)    wget -qT 30 -O /tmp/nettune-install.sh "$RAW/install.sh" && sh /tmp/nettune-install.sh
 		      rm -f /tmp/nettune-install.sh ;;
 	esac
