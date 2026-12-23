@@ -8,7 +8,7 @@ Ideas and known gaps not yet done. Most important first in each section.
 
 ## Features
 
-- **Health tab**: also show `softnet_stat` time squeezes (to know when to raise `budget`), and size the backlog queue from real drops.
+- **CPU cores tab**: also show `softnet_stat` time squeezes (to know when to raise `budget`), and size the backlog queue from real drops.
 - **Safer link-speed, EEE and pause changes**: warn when the port carries the LuCI session; a timed auto-revert like LuCI's rollback.
 - **Threaded NAPI** (`/sys/class/net/<port>/threaded`, OpenWrt's `net.core.backlog_threaded`): off by default, only where the driver allows it, restored on Restore.
 - **More conntrack settings**: hash size (`/sys/module/nf_conntrack/parameters/hashsize`), TCP time_wait and close_wait timeouts.

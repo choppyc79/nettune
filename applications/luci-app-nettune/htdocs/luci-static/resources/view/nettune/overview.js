@@ -88,7 +88,7 @@ function tile(title, body) {
 }
 
 function badge(ok, text) {
-	return E('span', { 'class': 'label ' + (ok ? 'success' : 'warning'), 'style': 'margin-right:.3em' }, text);
+	return E('span', { 'class': 'label ' + (ok ? 'success' : 'warning'), 'style': 'margin-right:.3em;line-height:normal' }, text);
 }
 
 // "applied=yes boot=no running" -> green/amber badges for yes/no, plain text for the rest
@@ -107,9 +107,10 @@ function states(v) {
 	});
 }
 
-function table(head, rows) {
+// w: width of the first column, to line tables up
+function table(head, rows, w) {
 	return E('table', { 'class': 'table', 'style': 'margin-bottom:1em' }, [
-		E('tr', { 'class': 'tr table-titles' }, head.map(t => E('th', { 'class': 'th left' }, t)))
+		E('tr', { 'class': 'tr table-titles' }, head.map((t, i) => E('th', { 'class': 'th left', 'style': w && !i ? 'width:' + w : null }, t)))
 	].concat(rows.map(r => E('tr', { 'class': 'tr' },
 		r.map((c, i) => E('td', { 'class': 'td left', 'data-title': head[i] }, Array.isArray(c) ? c : [ c ]))))));
 }
@@ -163,6 +164,7 @@ const irqCpus = q => { const e = listCpus(q.eff); return e.length ? e : listCpus
 const LINE = '1px solid rgba(128,128,128,.35)';
 // position:static: the theme makes table headers sticky, which slides them over the first row
 const CELL = 'padding:.4em .6em;border-bottom:' + LINE + ';position:static;vertical-align:middle';
+const MID = CELL + ';border-left:' + LINE + ';text-align:center';
 
 // plain table, not LuCI's .table: that one turns narrow tables into stacked cards
 function grid(head, rows) {
@@ -216,8 +218,9 @@ function portDetail(p) {
 	]);
 }
 
-// ports x CPUs: IRQs handled on each CPU (shaded by count), R/X when in an RPS/XPS mask; click a port for its detail
-function portsPane(ports, cpus) {
+// ports x CPUs: IRQs handled on each CPU (shaded by count), R/X when in an RPS/XPS mask; then the live
+// port settings; click a port for its detail
+function portsPane(ports, cpus, settings) {
 	const detail = E('div', { 'style': 'margin-top:1em' });
 	const rows = ports.map(function(p, i) {
 		const rps = [].concat.apply([], p.rx.map(q => q.cpus)), xps = [].concat.apply([], p.tx.map(q => q.cpus));
@@ -232,11 +235,11 @@ function portsPane(ports, cpus) {
 		].concat(cpus.map(function(c) {
 			const n = irq.filter(x => x == c).length;
 
-			return E('td', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' + (n ? ';background:rgba(66,139,202,' + Math.min(.15 + n * .12, .6) + ')' : '') }, [
+			return E('td', { 'style': MID + (n ? ';background:rgba(66,139,202,' + Math.min(.15 + n * .12, .6) + ')' : '') }, [
 				E('div', { 'style': 'font-weight:bold' + (n ? '' : ';opacity:.4') }, [ n ? String(n) : '·' ]),
 				E('div', { 'style': 'font-size:.75em;font-family:monospace;opacity:.8' }, [ (rps.indexOf(c) > -1 ? 'R' : '') + (xps.indexOf(c) > -1 ? ' X' : '') ])
 			]);
-		}), E('td', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' }, [ String(p.irq.length) ])));
+		}), E('td', { 'style': MID }, [ String(p.irq.length) ])));
 	});
 
 	function select(i) {
@@ -251,14 +254,15 @@ function portsPane(ports, cpus) {
 
 	return E('div', {}, [
 		grid([ E('th', { 'style': CELL + ';text-align:left' }, _('Port')) ]
-			.concat(cpus.map(c => E('th', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' }, _('CPU %s').format(c))),
-				E('th', { 'style': CELL + ';border-left:' + LINE + ';text-align:center' }, _('IRQs'))), rows),
+			.concat(cpus.map(c => E('th', { 'style': MID }, _('CPU %s').format(c))),
+				E('th', { 'style': MID }, _('IRQs'))), rows),
 		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-top:.4em;display:flex;flex-wrap:wrap;gap:1.2em' }, [
 			E('span', _('Number: IRQs handled on that CPU (darker = more)')),
 			E('span', _('R: in an RPS mask')),
 			E('span', _('X: in an XPS mask')),
 			E('span', _('*: IRQ set to more CPUs than it runs on'))
 		]),
+		settings,
 		detail
 	]);
 }
@@ -295,16 +299,28 @@ function mismatches(ports) {
 			_('The driver or the other end may not support it.'))));
 }
 
-// the live tabs: fills the nodes in at from one health answer and the latest status; the CPU
+// each port's link and settings, in the same grid as the queues
+function portSettings(ports) {
+	return [
+		grid([ E('th', { 'style': CELL + ';text-align:left' }, _('Port settings')) ]
+			.concat([ _('Link'), _('Link drops'), _('EEE'), _('Flow control'), _('GRO') ].map(t => E('th', { 'style': MID }, t))),
+		ports.map(p => E('tr', {}, [ E('th', { 'scope': 'row', 'style': CELL + ';text-align:left' }, [ p.name ]) ]
+			.concat([ p.up ? match('speed', p.speed) : _('down'), p.drops || '-' ]
+				.concat([ 'eee', 'pause', 'gro' ].map(k => p.up ? match(k, p[k]) : '-'))
+				.map(c => E('td', { 'style': MID }, [ c ])))))),
+		E('div', { 'style': 'font-size:.8em;opacity:.7;margin-top:.4em' }, _('Green: as nettune set it. Amber: not as set.'))
+	];
+}
+
+// the live values: fills the nodes in at from one health answer and the latest status; the CPU
 // columns are the change since the last answer
 function live(first, at) {
 	let last = first, dropped = false;
 
 	return function(h, st) {
-		const was = {}, info = {}, bad = mismatches(h.ports || []);
+		const was = {}, info = {}, notes = mismatches(h.ports || []);
 		const full = h.conns_max > 0 ? Math.round(h.conns / h.conns_max * 100) : 0;
 		const mhz = v => v > 0 ? v + ' MHz' : '-';
-		let notes = [];
 
 		(last.cpus || []).forEach(c => was[c.id] = c);
 		(st.cpus || []).forEach(c => info[c.id] = c);
@@ -320,44 +336,35 @@ function live(first, at) {
 				pps: t > 0 ? String(Math.round(d('packets') / t * 100)) : '…', dropped: c.dropped };
 		});
 
-		if (!h.applied)
-			notes.push([ '', _('nettune is not applied.') ]);
-		else if (bad.length)
-			notes = bad.map(t => [ 'warning', t ]);
-		else
-			notes.push([ 'success', _('Port settings are in place.') ]);
 		if (dropped)
-			notes.push([ 'warning', _('Packets are being dropped. Raise the backlog queue length under Tuning > Expert.') ]);
+			notes.push(_('Packets are being dropped. Raise the backlog queue length under Tuning > Expert.'));
 		if (full >= 90)
-			notes.push([ 'warning', _('The connection table is nearly full. Raise its size under Tuning > Connections.') ]);
+			notes.push(_('The connection table is nearly full. Raise its size under Tuning > Connections.'));
 
 		last = h;
-		dom.content(at.health, [
-			E('div', {}, notes.map(n => E('div', { 'class': 'alert-message ' + n[0] }, [ n[1] ]))),
-			table([ _('Port'), _('Link'), _('Link drops'), _('EEE'), _('Flow control'), _('GRO') ], (h.ports || []).map(p => [
-				p.name,
-				p.up ? match('speed', p.speed) : _('down'),
-				p.drops || '-'
-			].concat([ 'eee', 'pause', 'gro' ].map(k => p.up ? match(k, p[k]) : '-')))),
-			table([ _('CPU'), _('Load'), _('Network load'), _('Packets/s'), _('Dropped') ],
-				cpus.map(c => [ _('CPU %s').format(c.id), c.text, c.soft, c.pps, c.dropped ])),
-			table([ _('Connections'), _('Limit'), _('Used') ], [ [ h.conns || '-', h.conns_max || '-', h.conns_max > 0 ? full + '%' : '-' ] ])
-		]);
-		dom.content(at.cpu, table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max'), _('Load') ], cpus.map(function(c) {
+		dom.content(at.notes, notes.map(t => E('div', { 'class': 'alert-message warning' }, [ t ])));
+		dom.content(at.ports, portSettings(h.ports || []));
+		dom.content(at.cpu, table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max'), _('Load'), _('Network load'), _('Packets/s'), _('Dropped') ], cpus.map(function(c) {
 			const i = info[c.id] || {};
 
-			return [ _('CPU %s').format(c.id), i.fast == null ? '-' : i.fast ? _('Fast') : _('Efficiency'), i.governor || '-', mhz(c.mhz), mhz(i.mhz), bar(c.load, c.text) ];
+			return [ _('CPU %s').format(c.id), i.fast == null ? '-' : i.fast ? _('Fast') : _('Efficiency'), i.governor || '-', mhz(c.mhz), mhz(i.mhz), bar(c.load, c.text), c.soft, c.pps, c.dropped ];
 		})));
+		dom.content(at.conns, [ h.conns || '-' ]);
+		dom.content(at.limit, [ h.conns_max || '-' ]);
+		dom.content(at.used, [ h.conns_max > 0 ? full + '%' : '-' ]);
 		dom.content(at.uptime, [ '%t'.format(h.uptime) ]);
 		dom.content(at.load, [ h.load ]);
 	};
 }
 
-// one LuCI tab per area of nettune-status, after the live Health one. latest() gives the current status
+// the live warnings, then one LuCI tab per area of nettune-status. latest() gives the current status
 function tabs(text, health, latest) {
 	const s = sections(text);
-	const at = { health: E('div'), cpu: E('div'), uptime: E('span'), load: E('span') };
+	const at = { notes: E('div'), cpu: E('div', { 'style': 'overflow-x:auto' }), ports: E('div', { 'style': 'margin-top:1em' }) };
 	const draw = live(health, at);
+
+	[ 'uptime', 'load', 'conns', 'limit', 'used' ].forEach(k => at[k] = E('span', [ '-' ]));
+
 	const cpu = (s.CPU || []).map(function(l) {
 		const m = l.trim().match(/^cpu(\S+)\s+(\S+)\s+(\S+)\s+(\S+) MHz \(max (\S+)\)/);
 		const mhz = v => /^\d+$/.test(v) ? v + ' MHz' : '-';
@@ -386,14 +393,14 @@ function tabs(text, health, latest) {
 
 	const cpus = (s.CPU || []).map(l => (l.match(/^cpu(\d+)/) || [])[1]).filter(x => x != null).map(Number);
 
-	const root = E('div', {}, E('div', {}, [
-		pane('health', _('Health'), at.health),
+	const root = E('div', {}, [ at.notes, E('div', {}, [
 		pane('sys', _('Router & services'), [
-			table([ _('Item'), _('Value') ], (s.System || []).map(l => { const r = split(l); if (at[r[0]]) dom.content(at[r[0]], [ r[1] ]); return [ SYS_ITEM[r[0]] || r[0], at[r[0]] || r[1] ]; })),
-			table([ _('Service'), _('State') ], (s.Services || []).map(l => { const r = split(l); return [ SERVICE[r[0]] || r[0], states(r[1]) ]; }))
+			table([ _('Item'), _('Value') ], (s.System || []).map(l => { const r = split(l); if (at[r[0]]) dom.content(at[r[0]], [ r[1] ]); return [ SYS_ITEM[r[0]] || r[0], at[r[0]] || r[1] ]; }), '30%'),
+			table([ _('Service'), _('State') ], (s.Services || []).map(l => { const r = split(l); return [ SERVICE[r[0]] || r[0], states(r[1]) ]; }), '30%'),
+			table([ _('Connections'), _('Value') ], [ [ _('Active'), at.conns ], [ _('Limit'), at.limit ], [ _('Used'), at.used ] ], '30%')
 		]),
 		pane('cpu', _('CPU cores'), at.cpu),
-		pane('ports', _('Port queues & IRQs'), portsPane(ports, cpus)),
+		pane('ports', _('Port queues & IRQs'), portsPane(ports, cpus, at.ports)),
 		pane('set', _('Config & kernel limits'), [
 			table([ _('Option'), _('Value') ], (s.Settings || []).map(l => {
 				const m = l.match(/^([^=]+)='?(.*?)'?$/);
@@ -401,18 +408,16 @@ function tabs(text, health, latest) {
 			})),
 			table([ _('Kernel setting'), _('Value') ], (s.Kernel || []).map(l => { const r = split(l); return [ mono(r[0]), r[1] ]; }))
 		])
-	]));
+	]) ]);
 
-	ui.tabs.initTabGroup(root.firstChild.childNodes);
+	ui.tabs.initTabGroup(root.lastChild.childNodes);
 
 	// what the page has until the first live answer
-	dom.content(at.health, E('em', _('Could not read the live status.')));
+	dom.content(at.notes, E('div', { 'class': 'alert-message warning' }, _('Could not read the live status.')));
 	dom.content(at.cpu, table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max') ], cpu));
 	if (health.cpus)
 		draw(health, latest());
-	// only while a live tab shows
-	poll.add(() => [ 'health', 'sys', 'cpu' ].some(t => root.querySelector('[data-tab="%s"][data-tab-active="true"]'.format(t)))
-		? update.health().then(h => h.cpus && draw(h, latest())) : Promise.resolve(), 5);
+	poll.add(() => update.health().then(h => h.cpus && draw(h, latest())), 5);
 
 	return root;
 }

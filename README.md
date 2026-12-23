@@ -71,7 +71,7 @@ Kernel limits are written once per Apply. Anything that re-runs `/etc/init.d/sys
 
 ## Pages
 
-**Overview** shows at a glance whether the tuning is applied and starts at boot, the governor, packet steering (nettune's while applied, otherwise OpenWrt's own), irqbalance and firewall flow offloading, with the controls below. It warns when SQM runs together with flow offloading, as offloaded flows skip some or all of SQM's shaping. The state at the top refreshes every 10 seconds, and the **Health** and **CPU cores** tabs (with uptime and load under **Router & services**) every 5 seconds while they are open. **Health** shows whether each port is as nettune set it (and which setting is not), link drops, load and dropped packets per CPU, and connections against the limit.
+**Overview** shows at a glance whether the tuning is applied and starts at boot, the governor, packet steering (nettune's while applied, otherwise OpenWrt's own), irqbalance and firewall flow offloading, with the controls below. It warns when SQM runs together with flow offloading, as offloaded flows skip some or all of SQM's shaping. The state at the top refreshes every 10 seconds, and the live values every 5 seconds: uptime, load and connections against the limit under **Router & services**, speed, load and dropped packets per CPU under **CPU cores**, and link drops and whether each port is as nettune set it under **Port queues & IRQs**. A port that is not as set, dropped packets or a nearly full connection table show as a warning above the tabs.
 
 | Control | Runs |
 |---|---|
