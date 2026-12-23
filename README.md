@@ -235,13 +235,13 @@ Commit subjects start with the package or area (`nettune:`, `luci-app-nettune:`,
 
 **Raise pull requests against `dev`, not `main`** (GitHub picks `main` by default, so change the base branch), and start your branch from the latest `dev`. See `CONTRIBUTING.md`.
 
-Maintainer flow: commit locally, push to `dev` (lint, build, VM test run), then open a pull request from `dev` to `main`. `lint`, `commits`, `build ipk`, `build apk`, `vmtest ipk` and `vmtest apk` must pass before it can merge, and only `main` publishes the package repository.
+Maintainer flow: commit locally, push to `dev` (lint, build, VM test run), then open a pull request from `dev` to `main`. `lint`, `commits`, `build ipk`, `build apk`, `vmtest ipk` and `vmtest apk` must pass before it can merge, and only `main` publishes the package repository. Pull requests to `dev` get `lint` and `commits`; the build and VM test run once they are merged.
 
 ## Releasing
 
 Work is done on `dev`, including pull requests from contributors, and merged to `main` by a pull request from `dev`.
 
-Routers only see an update when `net/nettune/files/version` on `main` goes up, so bump it in any pull request that changes `net/`, `applications/` or `install.sh`. Copy it to `luci-app-nettune/root/usr/share/nettune/version` too: routers on 2.x read that path, and `lint` fails if the two differ. The `lint` check fails the pull request if you forget.
+Routers only see an update when `net/nettune/files/version` on `main` goes up, so bump it in any pull request to `main` that changes `net/`, `applications/` or `install.sh`. Pull requests to `dev` can leave it alone. Copy it to `luci-app-nettune/root/usr/share/nettune/version` too: routers on 2.x read that path, and `lint` fails if the two differ. The `lint` check fails a pull request to `main` if you forget.
 
 ## Licence
 
