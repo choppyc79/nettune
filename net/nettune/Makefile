@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=nettune
 PKG_VERSION:=$(strip $(shell cat $(CURDIR)/files/version))
-PKG_RELEASE:=2
+PKG_RELEASE:=1
 
 PKG_LICENSE:=GPL-2.0-only
 
