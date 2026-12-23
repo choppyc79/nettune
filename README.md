@@ -233,11 +233,13 @@ Downloads are cached in `~/.cache/nettune`. Without KVM (WSL on Windows 10) the 
 
 Commit subjects start with the package or area (`nettune:`, `luci-app-nettune:`, `ci:`, `docs:`) and carry a `Signed-off-by` line; the commit-msg hook adds the sign-off.
 
-Flow: commit locally, push to `dev` (lint, build, VM test run), then open a pull request from `dev` to `main`. `lint`, `commits`, `build ipk`, `build apk`, `vmtest ipk` and `vmtest apk` must pass before it can merge, and only `main` publishes the package repository.
+**Raise pull requests against `dev`, not `main`** (GitHub picks `main` by default, so change the base branch), and start your branch from the latest `dev`. See `CONTRIBUTING.md`.
+
+Maintainer flow: commit locally, push to `dev` (lint, build, VM test run), then open a pull request from `dev` to `main`. `lint`, `commits`, `build ipk`, `build apk`, `vmtest ipk` and `vmtest apk` must pass before it can merge, and only `main` publishes the package repository.
 
 ## Releasing
 
-Work is done on `dev` and merged to `main` by pull request.
+Work is done on `dev`, including pull requests from contributors, and merged to `main` by a pull request from `dev`.
 
 Routers only see an update when `net/nettune/files/version` on `main` goes up, so bump it in any pull request that changes `net/`, `applications/` or `install.sh`. Copy it to `luci-app-nettune/root/usr/share/nettune/version` too: routers on 2.x read that path, and `lint` fails if the two differ. The `lint` check fails the pull request if you forget.
 
