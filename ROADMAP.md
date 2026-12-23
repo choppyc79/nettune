@@ -8,7 +8,7 @@ Ideas and known gaps not yet done. Most important first in each section.
 
 ## Features
 
-- **"Is it working?" panel on Overview**: per-CPU NET_RX/NET_TX softirq rates, `softnet_stat` drops and time squeezes (to know when to raise `backlog` or `budget`), conntrack count against `nf_conntrack_max`.
+- **CPU cores tab**: also show `softnet_stat` time squeezes (to know when to raise `budget`), and size the backlog queue from real drops.
 - **Safer link-speed, EEE and pause changes**: warn when the port carries the LuCI session; a timed auto-revert like LuCI's rollback.
 - **Threaded NAPI** (`/sys/class/net/<port>/threaded`, OpenWrt's `net.core.backlog_threaded`): off by default, only where the driver allows it, restored on Restore.
 - **More conntrack settings**: hash size (`/sys/module/nf_conntrack/parameters/hashsize`), TCP time_wait and close_wait timeouts.
@@ -28,4 +28,3 @@ Not planned: TCP BBR and GSO/TSO toggles (help only traffic ending on the router
 - **EEE off then on**: Restore turns EEE on but doesn't re-advertise it, so the link partner may not use it again.
 - **Update check** compares with GitHub `main`, not the package feed, so "Update available" can show before apk/opkg has the new version.
 - **Overview reads `nettune-status` text**: a change to its output can empty a pane; the rpcd `status` JSON has most of it. Its row labels are not translatable either.
-- **Re-apply on every ifup** (wan, wan6, VPNs) redoes everything; only the ports and interrupts need it.
