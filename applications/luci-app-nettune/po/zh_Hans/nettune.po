@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: nettune\n"
 "PO-Revision-Date: 2026-12-22 23:27+0800\n"
-"Last-Translator: Automatically generated\n"
+"Last-Translator: ntbowen\n"
 "Language-Team: none\n"
 "Language: zh_Hans\n"
 "MIME-Version: 1.0\n"
@@ -20,7 +20,7 @@ msgstr "%d Mb/s"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:100
 msgid "%s %d to %d; blank: router default."
-msgstr "%s范围 %d 到 %d；留空：路由器默认值。"
+msgstr "%s取值范围 %d 到 %d；留空则使用路由器默认值。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:25
 msgid "%s (%s, now %s)"
@@ -32,7 +32,7 @@ msgstr "%s（IRQ %d）"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:322
 msgid "%s (in hardware)"
-msgstr "%s（硬件）"
+msgstr "%s（硬件分流）"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/nettune/update.js:29
 msgid "%s Gb/s"
@@ -48,27 +48,27 @@ msgstr "每队列 %s 条流"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:323
 msgid "%s on CPU %s"
-msgstr "%s 在 CPU %s"
+msgstr "%s：CPU %s"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:233
 msgid "%s, set to %s"
-msgstr "%s，设置为 %s"
+msgstr "%s，设定值：%s"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:240
 msgid "%s: EEE is %s, but set to %s."
-msgstr "%s：EEE 为%s，但设置为%s。"
+msgstr "%s：EEE 当前为%s，但设定为%s。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:242
 msgid "%s: GRO is %s, but set to %s."
-msgstr "%s：GRO 为%s，但设置为%s。"
+msgstr "%s：GRO 当前为%s，但设定为%s。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:241
 msgid "%s: flow control is %s, but set to %s."
-msgstr "%s：流量控制为%s，但设置为%s。"
+msgstr "%s：流量控制当前为%s，但设定为%s。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:239
 msgid "%s: link speed is %s, but set to %s."
-msgstr "%s：链路速率为 %s，但设置为 %s。"
+msgstr "%s：链路速率当前为 %s，但设定为 %s。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:212
 msgid "*: IRQ set to more CPUs than it runs on"
@@ -175,7 +175,7 @@ msgstr "处理入站数据包的 CPU。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:131
 msgid "CPUs for outgoing packets, on ports with several TX queues."
-msgstr "处理出站数据包的 CPU，用于具有多个 TX 队列的网口。"
+msgstr "处理出站数据包的 CPU（用于具有多个 TX 队列的网口）。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:60
 msgid "Changes"
@@ -256,7 +256,7 @@ msgstr "禁用开机启动"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:309
 msgid "Dropped"
-msgstr "丢弃"
+msgstr "丢弃数"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:335
 msgid "Dropped since boot: %d"
@@ -316,7 +316,7 @@ msgstr "固件"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:223
 msgid "Fix a speed only to steady an unstable link; the other end must support it."
-msgstr "仅在需要稳定不稳定的链路时固定速率；对端必须支持该速率。"
+msgstr "仅在链路不稳定时才固定速率，以维持链路稳定；对端必须支持该速率。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:297
 msgid "Flow control"
@@ -424,11 +424,11 @@ msgstr "让中断保持当前分配。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:153
 msgid "Leaves them to the firmware."
-msgstr "由固件处理。"
+msgstr "交由固件处理。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:232
 msgid "Lets each end pause the other. Automatic turns it off while traffic shaping (e.g. SQM) runs."
-msgstr "允许两端相互暂停发送。自动模式会在流量整形（例如 SQM）运行时将其关闭。"
+msgstr "允许链路一端暂停另一端的发送。自动模式会在流量整形（例如 SQM）运行时将其关闭。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:258
 msgid "Light (default)"
@@ -464,7 +464,7 @@ msgstr "中等"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:290
 msgid "Microseconds."
-msgstr "微秒数。"
+msgstr "单位：微秒。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:235
 msgid "More features"
@@ -500,11 +500,11 @@ msgstr "未找到"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:209
 msgid "None found. Some only show once the port has been up."
-msgstr "未找到。某些中断只在网口启用后才会显示。"
+msgstr "未找到中断。某些中断只有在网口链路建立后才会显示。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:215
 msgid "None selected: all ports."
-msgstr "未选择：所有网口。"
+msgstr "未选择任何网口时，应用于所有网口。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:414
 msgid "Not applied"
@@ -534,11 +534,11 @@ msgstr "当前：%s"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:326
 msgid "Now: receiving not shared"
-msgstr "当前：接收未分担"
+msgstr "当前：接收流量未分担"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:326
 msgid "Now: receiving shared on %s"
-msgstr "当前：接收已分担于 %s"
+msgstr "当前：接收流量在 %s 上分担"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:209
 msgid "Number: IRQs handled on that CPU (darker = more)"
@@ -576,7 +576,7 @@ msgstr "开启，所有 CPU"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:256
 msgid "Only helps traffic that ends on the router, e.g. VPN or file sharing."
-msgstr "仅有助于终止于路由器本身的流量，例如 VPN 或文件共享。"
+msgstr "仅对目的地为路由器本身的流量有帮助，例如 VPN 或文件共享。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:273
 msgid "OpenWrt's own packet steering"
@@ -605,7 +605,7 @@ msgstr "数据包分流"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:250
 msgid "Packets are being dropped. Raise the backlog queue length under Tuning > Expert."
-msgstr "正在丢弃数据包。请在“调优 > 专家”中增大积压队列长度。"
+msgstr "有数据包被丢弃。请在“调优 > 专家”中增大积压队列长度。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:286
 msgid "Packets per poll round"
@@ -613,11 +613,11 @@ msgstr "每轮轮询的数据包数"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:284
 msgid "Packets queued per CPU before dropping."
-msgstr "每个 CPU 在丢弃前可排队的数据包数。"
+msgstr "每个 CPU 在发生丢弃前可排队的数据包数。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:287
 msgid "Packets."
-msgstr "数据包数。"
+msgstr "单位：数据包。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:309
 msgid "Packets/s"
@@ -625,11 +625,11 @@ msgstr "数据包/秒"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:136
 msgid "Performance is steadiest for network traffic."
-msgstr "performance 对网络流量最稳定。"
+msgstr "performance 调频策略可为网络流量提供最稳定的性能。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:148
 msgid "Picks what suits this router."
-msgstr "选择适合此路由器的方式。"
+msgstr "自动选择适合此路由器的设置。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:289
 msgid "Poll round time limit"
@@ -708,15 +708,15 @@ msgstr "可节省少量电能。如果链路频繁断开，请关闭。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:245
 msgid "Seconds idle, e.g. a game, call or VPN."
-msgstr "空闲秒数，例如游戏、通话或 VPN。"
+msgstr "游戏、通话或 VPN 等流量的空闲超时秒数。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:248
 msgid "Seconds idle."
-msgstr "空闲秒数。"
+msgstr "空闲超时秒数。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:242
 msgid "Seconds, before a reply."
-msgstr "收到回复前的秒数。"
+msgstr "等待回复的超时秒数。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:130
 msgid "Send CPUs (XPS)"
@@ -744,7 +744,7 @@ msgstr "软件"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:439
 msgid "Software flow offloading can make SQM less accurate. If bufferbloat gets worse, turn it off under Network > Firewall."
-msgstr "软件流量卸载可能降低 SQM 的准确性。如果缓冲膨胀变得更严重，请在“网络 > 防火墙”中将其关闭。"
+msgstr "软件流量卸载可能降低 SQM 的准确性。如果缓冲区膨胀加重，请在“网络 > 防火墙”中将其关闭。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:433
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:40
@@ -757,7 +757,7 @@ msgstr "当前频率"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:149
 msgid "Spreads port interrupts over the CPUs below."
-msgstr "将网口中断分散到下面的 CPU。"
+msgstr "将网口中断分配到下方选择的 CPU。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:415
 msgid "Starts at boot"
@@ -765,7 +765,7 @@ msgstr "开机启动"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:187
 msgid "Status and log to paste into a forum post."
-msgstr "可粘贴到论坛帖子的状态和日志。"
+msgstr "用于粘贴到论坛帖子的状态和日志。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:23
 msgid "Stopped"
@@ -785,7 +785,7 @@ msgstr "TCP 超时"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:252
 msgid "The connection table is nearly full. Raise its size under Tuning > Connections."
-msgstr "连接表即将用满。请在“调优 > 连接”中增大连接表大小。"
+msgstr "连接表即将占满。请在“调优 > 连接”中增大连接表大小。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:110
 msgid "The defaults suit most routers. \"Default\" keeps the firmware's own setting."
@@ -793,7 +793,7 @@ msgstr "默认值适合大多数路由器。“默认”会保留固件自身的
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:248
 msgid "The driver or the other end may not support it."
-msgstr "驱动程序或对端可能不支持。"
+msgstr "驱动程序或链路对端可能不支持该设置。"
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:109
 #: applications/luci-app-nettune/root/usr/share/luci/menu.d/luci-app-nettune.json:26
