@@ -5,11 +5,15 @@ msgstr "Content-Type: text/plain; charset=UTF-8"
 msgid "\"nettune %s\" failed: %s"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:128
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:105
+msgid "%s %d to %d; blank: router default."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:131
 msgid "%s (%s, %d RX / %d TX)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:127
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:130
 msgid "%s (%s, %d RX / %d TX, hardware RSS)"
 msgstr ""
 
@@ -17,23 +21,23 @@ msgstr ""
 msgid "%s (%s, now %s)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:198
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:201
 msgid "%s (IRQ %d)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:102
-msgid "%s Allowed: %d to %d. Leave blank for the router's own value."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:193
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:195
 msgid "%s RX / %s TX queues"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:283
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:286
 msgid "%s flows per queue"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:259
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:279
+msgid "%s, set to %s"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:261
 msgid "*: IRQ set to more CPUs than it runs on"
 msgstr ""
 
@@ -45,11 +49,11 @@ msgstr ""
 msgid "An update is already running"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:351
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:423
 msgid "Applied"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:336
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:408
 msgid "Apply"
 msgstr ""
 
@@ -58,37 +62,38 @@ msgid "Apply now"
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:176
-msgid ""
-"Asks GitHub once per login and shows a notice on Status > Overview and every "
-"nettune page."
+msgid "Asks GitHub once per login."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:12
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:14
 msgid "Automatic"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:134
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:172
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:93
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:137
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:175
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:241
 msgid "Automatic (recommended)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:297
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:300
 msgid "Backlog queue length"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:176
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:179
 msgid "Balance automatically (irqbalance)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:21
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:23
 msgid "Board"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:274
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:277
 msgid "Busy"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:323
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:372
 msgid "CPU"
 msgstr ""
 
@@ -108,22 +113,23 @@ msgstr ""
 msgid "CPU %d · %s GHz · %s"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:253
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:272
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:255
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:300
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:342
 msgid "CPU %s"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:116
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:119
 msgid "CPU & interrupts"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:372
 msgid "CPU cores"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:353
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:149
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:156
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:425
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:152
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:159
 msgid "CPU governor"
 msgstr ""
 
@@ -131,14 +137,12 @@ msgstr ""
 msgid "CPUs"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:140
-msgid "CPUs that handle incoming packets."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:143
+msgid "CPUs for incoming packets."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:143
-msgid ""
-"CPUs that handle outgoing packets. Only used on ports with more than one TX "
-"queue."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:146
+msgid "CPUs for outgoing packets, on ports with several TX queues."
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:60
@@ -153,7 +157,7 @@ msgstr ""
 msgid "Check now"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:174
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:177
 msgid "Choose a CPU for each port"
 msgstr ""
 
@@ -161,15 +165,16 @@ msgstr ""
 msgid "Choose..."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:303
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:374
 msgid "Config & kernel limits"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:264
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:267
 msgid "Connection table size"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:118
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:324
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:121
 msgid "Connections"
 msgstr ""
 
@@ -190,68 +195,71 @@ msgstr ""
 msgid "Could not read the latest version from GitHub."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:325
-msgid ""
-"Could not read the status from luci.nettune, so CPUs, ports and port "
-"features may be missing below. Saved settings still apply."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:328
+msgid "Could not read the router status, so some options below may be missing."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:378
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:450
 msgid "Could not read the status from luci.nettune."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:383
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:455
 msgid "Could not run /usr/sbin/nettune-status."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:372
 msgid "Current"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:14
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:16
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:94
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:155
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:183
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:293
 msgid "Default"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:123
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:126
 msgid "Detected ports"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:382
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:454
 msgid "Diagnostics"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:339
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:411
 msgid "Disable at boot"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:352
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:424
 msgid "Disabled"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:91
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:152
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:238
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:290
-msgid "Do not change"
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:323
+msgid "Dropped"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:272
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:318
+msgid "EEE"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:342
 msgid "Efficiency"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:340
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:412
 msgid "Enable at boot"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:352
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:424
 msgid "Enabled"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:243
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:246
 msgid "Energy Efficient Ethernet"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:119
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:122
 msgid "Expert"
 msgstr ""
 
@@ -271,7 +279,7 @@ msgstr ""
 msgid "Failed to turn off and restore nettune: %s"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:272
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:342
 msgid "Fast"
 msgstr ""
 
@@ -283,28 +291,53 @@ msgstr ""
 msgid "Fast cores only (all cores are the same here)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:22
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:24
 msgid "Firmware"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:245
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:240
+msgid ""
+"Fix a speed only to steady an unstable link; the other end must support it."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:318
+msgid "Flow control"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:248
 msgid "Flow control (pause frames)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:29
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:356
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:31
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:428
 msgid "Flow offloading"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:358
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:430
 msgid "Flow offloading: %s"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:209
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:211
 msgid "Flows"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:182
+msgid "For nettune and its LuCI app."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:192
+msgid "From logread -e nettune, refreshed every 5 seconds."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:318
+msgid "GRO"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:167
+msgid "Give each busy port its own CPU."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:372
 msgid "Governor"
 msgstr ""
 
@@ -312,40 +345,34 @@ msgstr ""
 msgid "Grant access to nettune"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:18
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:20
 msgid "Hardware"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:237
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:434
 msgid ""
-"Holds the port at this speed, e.g. a 2.5G port at 1 Gb/s. The link drops for "
-"a moment when this changes."
+"Hardware flow offloading bypasses SQM. Turn offloading off under Network > "
+"Firewall."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:150
-msgid ""
-"How CPU speed is managed. Performance is steadiest for network traffic. Now: "
-"%s."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:367
+msgid "Health"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:112
-msgid "How nettune tunes this router. The defaults suit most routers."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:180
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:182
 msgid "IRQ %s: set to CPU %s, handled on CPU %s"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:254
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:256
 msgid "IRQs"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:211
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:213
 msgid "IRQs (%d)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:250
-msgid "Install ethtool for EEE, flow control, GRO and real port speeds."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:253
+msgid "Install ethtool for EEE, flow control and GRO."
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:41
@@ -356,41 +383,23 @@ msgstr ""
 msgid "Installed with"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:189
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:192
 msgid "Interrupt CPUs"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:221
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:224
 msgid "Interrupts"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:288
-msgid ""
-"It overwrites nettune's steering on network changes, so leave it off while "
-"nettune steers."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:298
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:369
 msgid "Item"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:295
-msgid ""
-"Joins received packets to save CPU. Best left on. Applies to the ports "
-"selected on the Ports tab."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:270
-msgid ""
-"Keeps a connection on the CPU running its program. Only helps traffic that "
-"ends on the router (VPN, proxy, file sharing)."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:23
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:25
 msgid "Kernel"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:308
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:379
 msgid "Kernel setting"
 msgstr ""
 
@@ -398,25 +407,45 @@ msgstr ""
 msgid "Latest on GitHub"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:180
-msgid "Leave as they are"
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:169
+msgid "Leaves interrupts where they are."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:246
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:170
+msgid "Leaves them to the firmware."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:249
 msgid ""
-"Lets the other end pause traffic, which can work against QoS/SQM. The link "
-"drops for a moment when this changes."
+"Lets each end pause the other. Automatic turns it off while traffic shaping "
+"(e.g. SQM) runs."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:272
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:275
 msgid "Light (default)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:236
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:324
+msgid "Limit"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:318
+msgid "Link"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:318
+msgid "Link drops"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:239
 msgid "Link speed"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:25
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:323
+msgid "Load"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:27
 msgid "Load average"
 msgstr ""
 
@@ -424,28 +453,32 @@ msgstr ""
 msgid "Log"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:372
 msgid "Max"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:273
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:276
 msgid "Medium"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:304
-msgid "Microseconds per network poll round."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:307
+msgid "Microseconds."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:249
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:252
 msgid "More features"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:265
-msgid "Most connections tracked at once; new ones are dropped when it is full."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:168
+msgid "Moves interrupts between CPUs as the load changes."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:157
-msgid "No CPU frequency scaling on this device, so nothing to set."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:323
+msgid "Network load"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:268
+msgid "New connections are dropped when it is full."
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:117
@@ -456,71 +489,89 @@ msgstr ""
 msgid "No nettune lines in the system log yet."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:247
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:249
 msgid "No ports found."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:212
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:214
 msgid "None found"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:223
-msgid "None found. Some drivers only show them once the port has been up."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:226
+msgid "None found. Some only show once the port has been up."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:351
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:232
+msgid "None selected: all ports."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:423
 msgid "Not applied"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:353
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:307
+msgid "Not as set: %s. The driver or the other end may not support it."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:425
 msgid "Not available"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:160
+msgid "Not available on this device."
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:42
 msgid "Not checked"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:47
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:49
 msgid "Not installed"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:256
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:258
 msgid "Number: IRQs handled on that CPU (darker = more)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:12
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:14
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:16
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:93
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:136
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:271
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:18
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:267
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:96
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:139
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:274
 msgid "Off"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:12
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:14
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:354
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:92
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:16
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:267
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:426
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:95
 msgid "On"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:135
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:138
 msgid "On for every port"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:14
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:16
 msgid "On, all CPUs"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:287
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:273
+msgid "Only helps traffic that ends on the router, e.g. VPN or file sharing."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:290
 msgid "OpenWrt's own packet steering"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:354
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:426
 msgid "OpenWrt: %s"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:304
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:375
 msgid "Option"
 msgstr ""
 
@@ -528,89 +579,106 @@ msgstr ""
 msgid "Overview"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:28
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:354
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:115
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:132
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:291
+msgid "Overwrites nettune's steering, so best off."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:30
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:426
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:118
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:135
 msgid "Packet steering"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:298
-msgid "Packets a CPU may queue before dropping."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:301
-msgid "Packets per network poll round."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:300
-msgid "Packets per poll round"
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:164
-msgid "Pick the CPU for each interrupt. Give each busy port its own fast core."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:311
+msgid ""
+"Packets are being dropped. Raise the backlog queue length under Tuning > "
+"Expert."
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:303
+msgid "Packets per poll round"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:301
+msgid "Packets queued per CPU before dropping."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:304
+msgid "Packets."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:323
+msgid "Packets/s"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:153
+msgid "Performance is steadiest for network traffic. Now: %s."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:165
+msgid "Picks what suits this router."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:306
 msgid "Poll round time limit"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:252
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:254
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:318
 msgid "Port"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:171
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:174
 msgid "Port interrupts"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:163
-msgid ""
-"Port interrupts take turns over the CPUs below. Fast cores are the usual "
-"pick."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:302
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:373
 msgid "Port queues & IRQs"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:117
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:228
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:309
+msgid "Port settings are in place."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:120
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:231
 msgid "Ports"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:229
-msgid "Ports the settings below apply to. None selected: all ports."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:209
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:211
 msgid "Queue"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:257
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:259
 msgid "R: in an RPS mask"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:209
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:211
 msgid "RPS CPUs"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:336
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:408
 msgid "Re-apply"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:139
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:142
 msgid "Receive CPUs (RPS)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:269
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:272
 msgid "Receive flow steering (RFS)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:294
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:297
 msgid "Receive offload (GRO)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:341
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:267
+msgid "Receive only"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:413
 msgid "Refresh"
 msgstr ""
 
@@ -618,99 +686,96 @@ msgstr ""
 msgid "Reload the page"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:297
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:368
 msgid "Router & services"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:45
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:47
 msgid "Running"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:362
-msgid ""
-"SQM is on with hardware flow offloading: offloaded flows bypass SQM, so it "
-"cannot shape them. Turn offloading off under Network > Firewall for SQM to "
-"work."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:298
+msgid "Saves CPU. For the ports selected on the Ports tab."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:363
-msgid ""
-"SQM is on with software flow offloading: offloaded flows skip part of the "
-"stack and can make SQM shape less accurately. If bufferbloat tests get "
-"worse, turn offloading off under Network > Firewall."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:244
-msgid ""
-"Saves a little power, but can cause delay or link drops on some 2.5G ports; "
-"turn it off there. The link drops for a moment when this changes."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:256
-msgid "Seconds to remember a UDP connection with no reply yet."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:247
+msgid "Saves a little power. Turn off if a link keeps dropping."
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:262
-msgid "Seconds to remember an idle TCP connection."
+msgid "Seconds idle, e.g. a game, call or VPN."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:265
+msgid "Seconds idle."
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:259
-msgid "Seconds to remember an idle game, call or VPN."
+msgid "Seconds, before a reply."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:142
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:145
 msgid "Send CPUs (XPS)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:299
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:267
+msgid "Send only"
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:370
 msgid "Service"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:173
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:176
 msgid "Share across chosen CPUs"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:133
-msgid ""
-"Shares packet work between the CPUs. Automatic leaves receiving to the "
-"hardware on ports that already reach every CPU."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:136
+msgid "Shares packet work between the CPUs."
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:166
 msgid "Show support info"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:17
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:19
 msgid "Software"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:376
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:435
+msgid ""
+"Software flow offloading can make SQM less accurate. If bufferbloat gets "
+"worse, turn it off under Network > Firewall."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:448
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:45
 msgid "Some saved settings are not applied yet."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:375
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:447
 msgid ""
-"Spreads network load over the CPU cores, using the settings on the Tuning "
-"tab. Turn off & restore puts everything back as it was; disable at boot too "
-"to keep it off."
+"Spreads network load over the CPU cores. To keep it off, turn off & restore, "
+"then disable at boot."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:352
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:166
+msgid "Spreads port interrupts over the CPUs below."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:424
 msgid "Start at boot"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:299
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:370
 msgid "State"
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:187
-msgid ""
-"Status and log in one block, to paste into a forum post. Includes device and "
-"OpenWrt version."
+msgid "Status and log to paste into a forum post."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:46
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:48
 msgid "Stopped"
 msgstr ""
 
@@ -718,41 +783,48 @@ msgstr ""
 msgid "Support info"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:261
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:264
 msgid "TCP timeout"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:351
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:111
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:313
+msgid ""
+"The connection table is nearly full. Raise its size under Tuning > "
+"Connections."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:115
+msgid ""
+"The defaults suit most routers. \"Default\" keeps the firmware's own setting."
+msgstr ""
+
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:423
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:114
 #: applications/luci-app-nettune/root/usr/share/luci/menu.d/luci-app-nettune.json:26
 msgid "Tuning"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:337
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:409
 msgid "Turn off & restore"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:289
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:292
 msgid "Turn off (recommended)"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:166
-msgid "Turns irqbalance off and leaves interrupts where they are."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:301
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:372
 msgid "Type"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:35
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:37
 msgid "UCI"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:258
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:261
 msgid "UDP stream timeout"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:255
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:258
 msgid "UDP timeout"
 msgstr ""
 
@@ -794,19 +866,17 @@ msgstr ""
 msgid "Updating..."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:24
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:26
 msgid "Uptime"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:162
-msgid ""
-"Uses irqbalance when a port has hardware RSS, otherwise keeps the router's "
-"own setup."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:324
+msgid "Used"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:298
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:304
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:308
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:369
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:375
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:379
 msgid "Value"
 msgstr ""
 
@@ -814,15 +884,11 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:182
-msgid "Version, updates and log for nettune and its LuCI app."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:258
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:260
 msgid "X: in an XPS mask"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:209
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:211
 msgid "XPS CPUs"
 msgstr ""
 
@@ -830,16 +896,17 @@ msgstr ""
 msgid "apk package"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:32
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:34
 msgid "applied"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:33
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:35
 msgid "boot"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:191
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:228
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:193
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:230
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:320
 msgid "down"
 msgstr ""
 
@@ -855,7 +922,7 @@ msgstr ""
 msgid "fast"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:37
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:39
 msgid "hardware"
 msgstr ""
 
@@ -863,15 +930,11 @@ msgstr ""
 msgid "install.sh"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:355
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:427
 msgid "irqbalance"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:165
-msgid "irqbalance moves interrupts between CPUs as the load changes."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:179
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:182
 msgid "irqbalance off, no pinning"
 msgstr ""
 
@@ -889,33 +952,27 @@ msgstr ""
 msgid "nettune %s is out, %s is installed."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:167
-msgid "nettune does not touch interrupts."
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:305
+msgid "nettune is not applied."
 msgstr ""
 
 #: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:44
-msgid "nettune is not applied, so Save & Apply only saves your settings."
+msgid "nettune is not applied: Save & Apply only saves."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/advanced.js:192
-msgid ""
-"nettune lines of the system log (logread -e nettune): apply, restore, "
-"reloads with what triggered them, and updates. Refreshed every 5 seconds."
-msgstr ""
-
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:129
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/tuning.js:132
 msgid "none"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:42
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:44
 msgid "not installed"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:18
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:20
 msgid "offloaded flows bypass the CPU; steering only affects the rest."
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:17
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:19
 msgid "offloaded flows still use this steering."
 msgstr ""
 
@@ -923,23 +980,23 @@ msgstr ""
 msgid "opkg package"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:40
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:42
 msgid "running"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:36
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:38
 msgid "software"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:41
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:43
 msgid "stopped"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:191
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:228
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:193
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:230
 msgid "up"
 msgstr ""
 
-#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:34
+#: applications/luci-app-nettune/htdocs/luci-static/resources/view/nettune/overview.js:36
 msgid "version"
 msgstr ""
