@@ -299,7 +299,7 @@ return view.extend({
 			_('Packets.'), 50, 10000);
 
 		limit('expert', 'budget_usecs', _('Poll round time limit'),
-			_('Microseconds.'), 500, 100000);
+			_('Microseconds.'), 20000, 100000);  // the kernel's minimum: two ticks, at OpenWrt's 100 Hz
 
 		const note = E('div', {}, [ this.notice(st) ]);
 
