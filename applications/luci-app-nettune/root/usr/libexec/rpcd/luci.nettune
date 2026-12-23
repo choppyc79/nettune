@@ -24,6 +24,9 @@ yn() { "$@" >/dev/null 2>&1 && echo 1 || echo 0; }
 # settings saved since the last apply, while tuning is applied
 pending() { [ -f /var/run/nettune.applied ] && [ "$(nt_conf)" != "$(r /var/run/nettune.conf)" ]; }
 
+# an enabled SQM queue on any interface
+sqm_on() { uci -q show sqm | grep -q "\.enabled='1'"; }
+
 # x.y.z -> comparable integer
 num() { echo "$1" | awk -F. '{ printf "%d%03d%03d", $1, $2, $3 }'; }
 
@@ -60,7 +63,7 @@ status() {
 	json_add_string irqbalance "$irq"
 	json_add_string flow "$flow"
 	# SQM shaping on any interface: offloaded flows skip it
-	json_add_boolean sqm "$(yn nt_sqm)"
+	json_add_boolean sqm "$(yn sqm_on)"
 	json_add_boolean ethtool "$(yn command -v ethtool)"
 
 	# current value of each kernel limit, by uci option

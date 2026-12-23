@@ -236,7 +236,7 @@ return view.extend({
 			keep('nic', 'eee', _('Energy Efficient Ethernet'),
 				_('Saves a little power, but can cause link drops on 2.5G ports. Automatic turns it off on those and leaves the others alone. The link drops for a moment when this changes.'), true);
 			keep('nic', 'pause', _('Flow control (pause frames)'),
-				_('Lets the other end pause traffic, which can work against SQM. Automatic turns it off while SQM is on. The link drops for a moment when this changes.'), true);
+				_('Lets the other end pause traffic, which can work against QoS. Automatic turns it off when it finds a traffic shaper running (SQM, qosify, QoS-Ex and others). The link drops for a moment when this changes.'), true);
 		}
 		else {
 			o = s.taboption('nic', form.DummyValue, '_ethtool', _('More features'));
