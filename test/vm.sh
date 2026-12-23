@@ -122,8 +122,9 @@ chk 'ifup, masks lost: xps back on eth1' "p=eth1; $xps"
 vm 'cat >/usr/sbin/ethtool; chmod +x /usr/sbin/ethtool' <<'EOF'
 #!/bin/sh
 case "$1" in
-	--show-eee) echo "EEE status: $(cat "/tmp/eee.$2" 2>/dev/null || echo enabled)" ;;
-	--set-eee) if [ "$4" = off ]; then echo disabled; else echo enabled; fi >"/tmp/eee.$2" ;;
+	# as ethtool 6.15 prints it, without the "EEE status:" label
+	--show-eee) printf 'EEE settings for %s:\n%s\n12 (us)\n' "$2" "$(cat "/tmp/eee.$2" 2>/dev/null || echo 'enabled - active')" ;;
+	--set-eee) if [ "$4" = off ]; then echo disabled; else echo 'enabled - active'; fi >"/tmp/eee.$2" ;;
 	-a) p=$(cat "/tmp/pause.$2" 2>/dev/null || echo on); printf 'Autonegotiate:\ton\nRX:\t%s\nTX:\t%s\n' "$p" "$p" ;;
 	# /tmp/stubborn: a driver that takes the setting, drops the link and keeps neither
 	-A) echo "$2" >>/tmp/sets; [ -e /tmp/stubborn ] || echo "$6" >"/tmp/pause.$2" ;;
@@ -134,10 +135,15 @@ esac
 EOF
 vm 'mkdir -p /tmp/cpu/cpu0 /tmp/cpu/cpu1; echo 400 >/tmp/cpu/cpu0/cpu_capacity; echo 1024 >/tmp/cpu/cpu1/cpu_capacity
 	sed -i "s|^NT_CPU=.*|NT_CPU=/tmp/cpu|" /usr/share/nettune/lib.sh
-	uci set nettune.main.irq=auto; uci set nettune.main.eee=auto; uci set nettune.main.pause=auto; uci commit nettune
+	uci set nettune.main.irq=auto; uci set nettune.main.eee=keep; uci set nettune.main.pause=auto; uci commit nettune
 	reload_config; /etc/init.d/nettune restart; sleep 3'
 nic() { vm "for p in eth0 eth1; do ethtool $1 \$p; done | awk '/$2/ { print \$NF }' | xargs"; }
-eq 'auto eee: off on the 2.5G port only' "$(nic --show-eee EEE)" 'enabled disabled'
+# shellcheck disable=SC2016
+eee() { vm 'for p in eth0 eth1; do ethtool --show-eee $p; done | grep -oE "enabled|disabled" | xargs'; }
+eq 'eee default: as the firmware has it' "$(eee)" 'enabled enabled'
+vm 'uci set nettune.main.eee=off; uci set nettune.main.nic_ports=eth1; uci commit nettune; /etc/init.d/nettune start; sleep 3'
+eq 'eee off: only on the chosen port' "$(eee)" 'enabled disabled'
+vm 'uci -q delete nettune.main.nic_ports; uci commit nettune; /etc/init.d/nettune start; sleep 3'
 eq 'auto pause: left alone without a shaper' "$(nic -a RX)" 'on on'
 chk 'auto irq: pin' 'logread -e nettune | tail -n 1 | grep -qF "irq=auto(pin)"'
 # shellcheck disable=SC2016
@@ -182,7 +188,7 @@ vm 'NT_WHY=test /etc/init.d/nettune stop; ip link add nt0 type bridge; sleep 3; 
 chk 'restore: board script back in use' "[ -f $b ] && grep -q ran $b && [ -s /tmp/board ]"
 vm "rm -f $b /tmp/board; /etc/init.d/nettune start; sleep 3; NT_WHY=test /etc/init.d/nettune stop"
 chk 'restore' '[ ! -f /var/run/nettune.applied ] && [ ! -f /etc/nettune.state ] && logread -e nettune | tail -n 1 | grep -q "stopped (test)"'
-eq 'restore: eee back on' "$(nic --show-eee EEE)" 'enabled enabled'
+eq 'restore: eee back on' "$(eee)" 'enabled enabled'
 [ $n = 0 ] || vm 'logread -e nettune' | tail -n 20
 echo "$REL: $n failed"
 exit $n
