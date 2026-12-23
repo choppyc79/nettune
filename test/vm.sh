@@ -94,6 +94,8 @@ saved() {
 # (reload_config sends nothing on its first run, only records the configs to compare with later)
 vm 'reload_config; sleep 2'
 eq 'update check alone: re-applies' "$(saved nettune.main.update_check=0)" 0
+# the look 10 s after the change above is over first
+vm 'sleep 12'
 eq 'packet steering keep: re-applies' "$(saved nettune.main.packet_steering=keep)" 1
 chk 'packet steering keep: OpenWrt setting back' '/etc/init.d/packet_steering enabled'
 # per interrupt: eth0's first two on CPU 1 and 0, by position; eth1 is not in the map
@@ -135,16 +137,31 @@ vm 'mkdir -p /tmp/cpu/cpu0 /tmp/cpu/cpu1; echo 400 >/tmp/cpu/cpu0/cpu_capacity; 
 	reload_config; /etc/init.d/nettune restart; sleep 3'
 nic() { vm "for p in eth0 eth1; do ethtool $1 \$p; done | awk '/$2/ { print \$NF }' | xargs"; }
 eq 'auto eee: off on the 2.5G port only' "$(nic --show-eee EEE)" 'enabled disabled'
-eq 'auto pause: left alone without SQM' "$(nic -a RX)" 'on on'
+eq 'auto pause: left alone without a shaper' "$(nic -a RX)" 'on on'
 chk 'auto irq: pin' 'logread -e nettune | tail -n 1 | grep -qF "irq=auto(pin)"'
 # shellcheck disable=SC2016
 eq 'auto irq: all on the fast core' "$(vm '. /usr/share/nettune/lib.sh; for i in $(nt_irqs eth0) $(nt_irqs eth1); do cat /proc/irq/$i/smp_affinity_list 2>/dev/null; done | sort -u | xargs')" 1
 eq 'auto, nothing changed: re-applies' "$(events 'ip link add nt0 type bridge; sleep 1; ip link del nt0; ifup wan')" 0
-vm "printf \"config queue 'eth1'\n\toption enabled '0'\n\" >/etc/config/sqm; reload_config; sleep 1
-	uci set sqm.eth1.enabled=1; uci commit sqm; reload_config; sleep 6"
-eq 'auto pause: off with SQM on' "$(nic -a RX)" 'off off'
-vm 'uci set sqm.eth1.enabled=0; uci commit sqm; reload_config; sleep 6'
-eq 'auto pause: back with SQM off' "$(nic -a RX)" 'on on'
+vm 'cat >/usr/sbin/tc; chmod +x /usr/sbin/tc' <<'EOF'
+#!/bin/sh
+cat <<'EOT'
+qdisc noqueue 0: dev lo root refcnt 2
+qdisc mq 0: dev eth0 root
+qdisc fq_codel 0: dev eth0 parent :1 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 4Mb ecn drop_batch 64
+qdisc fq_codel 0: dev eth1 root refcnt 2 limit 10240p flows 1024 quantum 1522 target 5ms interval 100ms memory_limit 4Mb ecn drop_batch 64
+qdisc noqueue 0: dev br-lan root refcnt 2
+qdisc fq_codel 0: dev ifb-dns root refcnt 2 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 4Mb ecn drop_batch 64
+qdisc clsact ffff: dev pppoe-wan parent ffff:fff1
+EOT
+cat /tmp/shaper 2>/dev/null
+EOF
+eq 'auto pause: default qdiscs are no shaper' "$(events 'ifup wan; sleep 8')" 0
+vm 'echo "qdisc cake 8070: dev pppoe-wan root refcnt 2 bandwidth 850Mbit diffserv8 dual-srchost nat wash no-ack-filter split-gso rtt 100ms noatm overhead 46 mpu 84 memlimit 32Mb" >/tmp/shaper; ifup wan; sleep 20'
+eq 'auto pause: off with a shaper' "$(nic -a RX)" 'off off'
+eq 'auto pause: shaper gone with the link: re-applies' "$(events 'rm /tmp/shaper; ifup wan; sleep 12')" 0
+eq 'auto pause: still off' "$(nic -a RX)" 'off off'
+vm '/etc/init.d/nettune start; sleep 3'
+eq 'auto pause: back on Apply without a shaper' "$(nic -a RX)" 'on on'
 vm 'uci set nettune.main.link_speed=2500; uci commit nettune; /etc/init.d/nettune restart; sleep 3'
 eq 'fixed speed: only on the port that can do it' "$(vm "uci show network | sed -n \"s/.*\\.speed='\\(.*\\)'/\\1/p\" | xargs; sed -n 's/^#link \\([^ ]*\\) .*/\\1/p' /etc/nettune.state | xargs")" "2500
 eth1"
