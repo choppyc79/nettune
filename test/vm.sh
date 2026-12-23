@@ -184,6 +184,11 @@ hl() { vm "ubus call luci.nettune health | jsonfilter -e '@.$1' | xargs"; }
 eq 'health: pause set and now, eth0 does not keep it' "$(hl 'ports[*].pause.want') $(hl 'ports[*].pause.now')" 'off off on off'
 eq 'health: a line per CPU' "$(hl 'cpus[*].id')" '0 1'
 chk 'health: counters' "ubus call luci.nettune health | jsonfilter -e '@.conns_max' -e '@.cpus[0].total' -e '@.cpus[1].packets' | grep -c '^[0-9][0-9]*\$' | grep -qx 3"
+eq 'status: rfs flows as on the port' "$(st 'ports[0].rfs')" "$(vm 'cat /sys/class/net/eth0/queues/rx-0/rps_flow_cnt')"
+for a in 'check_off 0' 'check_on 1'; do
+	vm "ubus call luci.nettune service '{\"action\":\"${a% *}\"}'" >/dev/null
+	eq "update check: ${a% *}" "$(vm 'uci -q get nettune.main.update_check; uci -q changes nettune')" "${a#* }"
+done
 vm 'rm -f /tmp/stubborn /tmp/shaper /tmp/pause.eth1'
 vm 'ifdown wan; ifdown wan6; sleep 2; echo off >/tmp/pause.eth1; echo "qdisc htb 1: dev x root" >/tmp/shaper; : >/tmp/sets; /etc/init.d/nettune start; sleep 3'
 chk 'pause reads off without a link: still set' 'grep -q eth1 /tmp/sets'

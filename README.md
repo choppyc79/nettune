@@ -32,6 +32,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Link speed | Automatic (`keep`) leaves it to auto-negotiation, which runs each port at the fastest speed both ends support, and undoes a fixed speed nettune set earlier; a speed set by hand in `/etc/config/network` is left alone. A fixed speed advertises only that speed at full duplex, e.g. hold a 2.5G port at 1 Gb/s. Set as `speed`/`duplex` on the port's netifd device section (one is added if the port has none), so it holds across reboots and re-plugs; Restore puts the section back. The link stays down if the other end does not support it, so only use it for a link that is unstable at its full speed. With `ethtool` the list shows only speeds the ports support, and a port that cannot do the chosen speed is skipped. |
 | Energy Efficient Ethernet | Default (`keep`) leaves it as the firmware has it, usually on. Turn it off if a link keeps dropping, which some 2.5G ports are known for. Changing it re-negotiates the link. |
 | Flow control (pause frames) | Automatic turns it off when a traffic shaper runs on any interface, whatever set it up (SQM, qosify, a `tc` script): any queue discipline other than the kernel's own defaults, such as `cake`, `htb` or `hfsc`. It is checked at Apply and about 10 seconds after an interface or settings change, so the link re-negotiates once when a shaper is first found. It then stays off, also across reboots, until an Apply finds no shaper. EEE, flow control and link speed are each set once per Apply or boot: a driver that does not keep one is not asked again on network events, as each try would drop the link. If one is lost after a network restart or a cable re-plug (Intel `igb` turns receiving pause back on), press Apply. Or default, on, off. Changing it re-negotiates the link. |
+| Receive offload (GRO) | Default, on or off. Joins incoming packets to save CPU. Needs `ethtool`. |
 
 **Connections** (all empty by default, which leaves the value alone)
 
@@ -48,12 +49,11 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 |---|---|---|
 | Receive flow steering (RFS) | Light (128) | Flows per RX queue: off, 128, 1024 or 8192. Another value set with uci is kept and shown. Only helps traffic that ends on the router itself. |
 | OpenWrt's own packet steering | turned off | It rewrites the masks on network events. With "Default" and OpenWrt's steering on, nettune puts its own back each time, with a log line. |
-| Receive offload (GRO) | default | On or off, on the ports selected on the Ports tab. Needs `ethtool`. |
 | Backlog queue length | empty | `net.core.netdev_max_backlog` |
 | Packets per poll round | empty | `net.core.netdev_budget` |
 | Poll round time limit | empty | `net.core.netdev_budget_usecs` |
 
-Each Connections and kernel limit field shows the value in effect as its placeholder and only takes values in a sane range. Emptying one puts back the value from before nettune at the next Apply.
+Each Connections and kernel limit field shows the value in effect beside it and only takes values in a sane range. Emptying one puts back the value from before nettune at the next Apply.
 
 A port counts as hardware RSS when it has more than one RX queue and at least one MSI interrupt vector per RX queue. That is detected per port, so there is no driver list to keep.
 
@@ -80,7 +80,7 @@ Kernel limits are written once per Apply. Anything that re-runs `/etc/init.d/sys
 | Enable / Disable at boot | `/etc/init.d/nettune enable` / `disable` |
 | Refresh | re-reads the status |
 
-Below that, the output of `/usr/sbin/nettune-status` (also works over SSH) in System, CPU, Ports and Settings tabs.
+The **Settings** tab lists every setting as on the Tuning tab, with what it is set to beside what is in use now; a port setting is green where it is as nettune set it and amber where it is not. `/usr/sbin/nettune-status` prints the same areas as text over SSH, with the raw option and kernel names.
 
 Restore only lasts past a reboot if start at boot is disabled as well.
 
@@ -108,7 +108,7 @@ Once per login the router compares its version with the one on `main` (on the St
 
 The **Updates & logs** tab shows the installed and latest versions, with **Check now** and **Update**. Update upgrades `nettune` and `luci-app-nettune` together the way they were installed: with `apk` or `opkg` from the package feed (lists refreshed first), or by re-running `install.sh`. It runs in the background, shows its output, and logs the result to syslog. Reload the page when it is done to load the new LuCI files.
 
-Turn the automatic check off with **Check for updates** on the Updates & logs tab (`option update_check`). With it off, nothing contacts GitHub unless you press Check now.
+Turn the automatic check on or off with the button on the Updates & logs tab (`option update_check`); it takes effect straight away. With it off, nothing contacts GitHub unless you press Check now.
 
 **Show support info** on the Updates & logs tab puts `nettune-status` (device, OpenWrt version, settings) and the nettune log lines in one block with a Copy button, for a forum post or issue.
 
@@ -202,8 +202,8 @@ applications/luci-app-nettune/              package luci-app-nettune (LuCI app)
     tuning.js                               Tuning tab
     advanced.js                             Updates & logs tab (version, update, update check, support info, log)
   htdocs/luci-static/resources/view/status/include/90_nettune.js   update notice on Status > Overview
-  htdocs/luci-static/resources/nettune/update.js   update notice
-  root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, log, check, update, update_status, service (start/stop/enable/disable of nettune only)
+  htdocs/luci-static/resources/nettune/update.js   update notice, and what is in use now for Overview and Tuning
+  root/usr/libexec/rpcd/luci.nettune        ubus luci.nettune: status, report, log, check, update, update_status, service (start/stop/enable/disable of nettune only, update check on/off)
   root/usr/share/luci/menu.d/luci-app-nettune.json
   root/usr/share/rpcd/acl.d/luci-app-nettune.json
 keys/                                       public signing keys of the package repository

@@ -7,7 +7,8 @@
 #   check   installed version against the one on GitHub main
 #   update  upgrade nettune and luci-app-nettune in the background, the way they were installed
 #   update_status  whether that is still running, and its output
-#   service start|stop|enable|disable of /etc/init.d/nettune only, so the ACL needs no rc init
+#   service start|stop|enable|disable of /etc/init.d/nettune only, so the ACL needs no rc init;
+#           check_on|check_off for the update check at login
 
 . /usr/share/libubox/jshn.sh
 . /usr/share/nettune/lib.sh
@@ -99,6 +100,7 @@ status() {
 		json_add_string speeds "$(nt_speeds "$dev")"
 		json_add_int rxq $#
 		json_add_string rps "$(ormask "$d"/queues/rx-*/rps_cpus)"
+		json_add_string rfs "$(r "$1/rps_flow_cnt")"
 		set -- "$d"/queues/tx-*
 		json_add_int txq $#
 		json_add_string xps "$(ormask "$d"/queues/tx-*/xps_cpus)"
@@ -280,6 +282,9 @@ service() {
 		enable|disable)
 			"$INIT" "$action" >/dev/null 2>&1; json_add_int code $?
 			logger -t nettune "start at boot ${action}d (LuCI)" ;;
+		check_on|check_off)
+			[ "$action" = check_on ] && out=1 || out=0
+			uci -q set nettune.main.update_check=$out && uci -q commit nettune; json_add_int code $? ;;
 		*) json_add_string error "unknown action" ;;
 	esac
 }

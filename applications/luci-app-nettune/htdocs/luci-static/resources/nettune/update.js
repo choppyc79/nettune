@@ -20,6 +20,8 @@ const SERVICE_ERROR = {
 };
 
 const NOW = { on: _('On'), off: _('Off'), rx: _('Receive only'), tx: _('Send only') };
+// OpenWrt's own packet steering
+const OWRT = { '': _('Default'), '0': _('Off'), '1': _('On'), '2': _('On, all CPUs') };
 
 return baseclass.extend({
 	// live counters and port settings; {} when they cannot be read
@@ -36,6 +38,62 @@ return baseclass.extend({
 	// the port reports something else than nettune set
 	differs(k, x) {
 		return !!(x && x.want && x.now != x.want && this.feature(k, x.now));
+	},
+
+	// "00000000,000000ff" -> [ 0, ..., 7 ]
+	maskCpus(m) {
+		const h = (m || '').replace(/,/g, ''), out = [];
+
+		if (/^[0-9a-f]+$/i.test(h))
+			for (let i = 0; i < h.length; i++)
+				for (let b = 0; b < 4; b++)
+					if (parseInt(h[h.length - 1 - i], 16) >> b & 1)
+						out.push(i * 4 + b);
+
+		return out;
+	},
+
+	// [ 0, 1, 2, 3, 6 ] -> "0-3,6"; "-" when empty
+	fmtCpus(a) {
+		const r = [];
+
+		a.forEach((c, i) => (i && c == a[i - 1] + 1) ? r[r.length - 1][1] = c : r.push([ c, c ]));
+
+		return r.map(x => x[0] == x[1] ? x[0] : x[0] + (x[1] == x[0] + 1 ? ',' : '-') + x[1]).join(',') || '-';
+	},
+
+	owrt: st => OWRT[st.packet_steering] || _('On'),
+
+	// what is in use now, by uci option: text, or for a port feature a list of { text, ok, bad },
+	// ok where it is what nettune set and bad where it is not. One value when all ports share it,
+	// else each port's
+	inUse(st, h) {
+		const all = st.ports || [], up = (h.ports || []).filter(p => p.up);
+		const each = (l, v) => l.every(p => v(p) == v(l[0])) ? (l.length ? v(l[0]) : '') : l.map(p => p.name + ' ' + v(p)).join('; ');
+		const cpus = k => p => parseInt(p[k], 16) ? this.fmtCpus(this.maskCpus(p[k])) : _('Off');
+		const feature = k => {
+			const l = up.filter(p => p[k] && this.feature(k, p[k].now)), v = p => this.feature(k, p[k].now);
+			const item = (p, text) => ({ text: text, ok: !!p[k].want && !this.differs(k, p[k]), bad: this.differs(k, p[k]) });
+
+			return l.length && l.every(p => p[k].now == l[0][k].now && !this.differs(k, p[k]))
+				? [ item(l.find(p => p[k].want) || l[0], v(l[0])) ] : l.map(p => item(p, p.name + ' ' + v(p)));
+		};
+
+		return Object.assign({}, st.sysctl, {
+			// ports whose receiving is shared
+			steering: all.filter(p => p.rss || parseInt(p.rps, 16))
+				.map(p => parseInt(p.rps, 16) ? p.name : _('%s (in hardware)').format(p.name)).join(', '),
+			rps: each(all, cpus('rps')),
+			xps: each(all.filter(p => p.txq > 1), cpus('xps')),
+			rfs_flows: each(all, p => p.rfs > 0 ? _('%s flows per queue').format(p.rfs) : _('Off')),
+			packet_steering: st.cpus ? this.owrt(st) : '',
+			governor: st.governor || '',
+			irq: all.filter(p => p.irq).map(p => _('%s on CPU %s').format(p.name, this.fmtCpus(p.irq.split(' ').map(Number)))).join('; '),
+			link_speed: feature('speed'),
+			eee: feature('eee'),
+			pause: feature('pause'),
+			gro: feature('gro')
+		});
 	},
 
 	// { installed, latest, available, via }, or null when update_check is 0 or GitHub cannot be

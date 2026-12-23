@@ -4,6 +4,7 @@
 'require ui';
 'require dom';
 'require poll';
+'require uci';
 'require nettune.update as update';
 
 const callStatus = rpc.declare({ object: 'luci.nettune', method: 'status' });
@@ -11,13 +12,19 @@ const callReport = rpc.declare({ object: 'luci.nettune', method: 'report', expec
 const ro = !L.hasViewPermission() || null;
 
 const STEER = { auto: _('Automatic'), on: _('On'), off: _('Off') };
-// OpenWrt's own packet steering, in charge while nettune is not applied
-const OWRT = { '': _('Default'), '0': _('Off'), '1': _('On'), '2': _('On, all CPUs') };
 const FLOW = {
 	off: [ _('Off'), '' ],
 	software: [ _('Software'), _('offloaded flows still use this steering.') ],
 	hardware: [ _('Hardware'), _('offloaded flows bypass the CPU; steering only affects the rest.') ]
 };
+const IRQ = {
+	auto: _('Automatic'),
+	pin: _('Share across chosen CPUs'),
+	map: _('Choose a CPU for each port'),
+	irqbalance: _('Balance automatically (irqbalance)'),
+	off: _('irqbalance off, no pinning')
+};
+const RFS = { '0': _('Off'), '128': _('Light'), '1024': _('Medium'), '8192': _('Busy') };
 const SYS_ITEM = {
 	board: _('Board'),
 	firmware: _('Firmware'),
@@ -88,7 +95,7 @@ function tile(title, body) {
 }
 
 function badge(ok, text) {
-	return E('span', { 'class': 'label ' + (ok ? 'success' : 'warning'), 'style': 'margin-right:.3em;line-height:normal' }, text);
+	return E('span', { 'class': 'label ' + (ok ? 'success' : 'warning'), 'style': 'margin-right:.3em;line-height:normal' }, [ text ]);
 }
 
 // "applied=yes boot=no running" -> green/amber badges for yes/no, plain text for the rest
@@ -107,10 +114,10 @@ function states(v) {
 	});
 }
 
-// w: width of the first column, to line tables up
+// w: width of all columns but the last, to line tables up
 function table(head, rows, w) {
 	return E('table', { 'class': 'table', 'style': 'margin-bottom:1em' }, [
-		E('tr', { 'class': 'tr table-titles' }, head.map((t, i) => E('th', { 'class': 'th left', 'style': w && !i ? 'width:' + w : null }, t)))
+		E('tr', { 'class': 'tr table-titles' }, head.map((t, i) => E('th', { 'class': 'th left', 'style': w && i < head.length - 1 ? 'width:' + w : null }, t)))
 	].concat(rows.map(r => E('tr', { 'class': 'tr' },
 		r.map((c, i) => E('td', { 'class': 'td left', 'data-title': head[i] }, Array.isArray(c) ? c : [ c ]))))));
 }
@@ -119,19 +126,6 @@ const mono = t => E('code', { 'style': 'background:none;padding:0' }, [ t ]);
 
 function pane(id, title, body) {
 	return E('div', { 'data-tab': id, 'data-tab-title': title }, body);
-}
-
-// "00000000,000000ff" -> [ 0, ..., 7 ]
-function maskCpus(m) {
-	const h = (m || '').replace(/,/g, ''), out = [];
-
-	if (/^[0-9a-f]+$/i.test(h))
-		for (let i = 0; i < h.length; i++)
-			for (let b = 0; b < 4; b++)
-				if (parseInt(h[h.length - 1 - i], 16) >> b & 1)
-					out.push(i * 4 + b);
-
-	return out;
 }
 
 // "0-3,6" -> [ 0, 1, 2, 3, 6 ]
@@ -147,15 +141,6 @@ function listCpus(l) {
 	});
 
 	return out;
-}
-
-// [ 0, 1, 2, 3, 6 ] -> "0-3,6"; "-" when empty
-function fmtCpus(a) {
-	const r = [];
-
-	a.forEach((c, i) => (i && c == a[i - 1] + 1) ? r[r.length - 1][1] = c : r.push([ c, c ]));
-
-	return r.map(x => x[0] == x[1] ? x[0] : x[0] + (x[1] == x[0] + 1 ? ',' : '-') + x[1]).join(',') || '-';
 }
 
 // CPUs an IRQ is handled on: effective affinity, else the one it was set to
@@ -183,8 +168,8 @@ function chip(q) {
 		'title': _('IRQ %s: set to CPU %s, handled on CPU %s').format(q.n, q.aff, q.eff),
 		'style': 'display:inline-flex;align-items:center;gap:.35em;padding:.1em .45em .1em .15em;border:1px solid ' + c + ';border-radius:3px;font-family:monospace'
 	}, [
-		E('span', { 'style': 'background:' + c + ';color:#111;font-weight:bold;border-radius:2px;padding:0 .3em' }, [ fmtCpus(e) ]),
-		q.n + (fmtCpus(listCpus(q.aff)) != fmtCpus(e) ? '*' : '')
+		E('span', { 'style': 'background:' + c + ';color:#111;font-weight:bold;border-radius:2px;padding:0 .3em' }, [ update.fmtCpus(e) ]),
+		q.n + (update.fmtCpus(listCpus(q.aff)) != update.fmtCpus(e) ? '*' : '')
 	]);
 }
 
@@ -203,7 +188,7 @@ function portDetail(p) {
 	const n = Math.max(p.rx.length, p.tx.length), rows = [];
 
 	for (let i = 0; i < n; i++)
-		rows.push(E('tr', {}, [ mono(String(i)), p.rx[i] ? mono(fmtCpus(p.rx[i].cpus)) : '', p.rx[i] ? p.rx[i].flow : '', p.tx[i] ? mono(fmtCpus(p.tx[i].cpus)) : '' ]
+		rows.push(E('tr', {}, [ mono(String(i)), p.rx[i] ? mono(update.fmtCpus(p.rx[i].cpus)) : '', p.rx[i] ? p.rx[i].flow : '', p.tx[i] ? mono(update.fmtCpus(p.tx[i].cpus)) : '' ]
 			.map(c => E('td', { 'style': CELL }, [ c ]))));
 
 	return E('div', {}, [
@@ -312,6 +297,56 @@ function portSettings(ports) {
 	];
 }
 
+// every setting as on the Tuning tab: what it is set to, and what is in use now
+function settings(st, h) {
+	const use = update.inUse(st, h), cpus = st.cpus || [], fast = cpus.filter(c => c.fast);
+	const get = (k, d) => uci.get('nettune', 'main', k) || d, ids = l => update.fmtCpus(l.map(c => c.id));
+	const grey = t => E('span', { 'style': 'opacity:.7' }, [ t ]), steer = get('steering', 'auto'), sel = L.toArray(get('nic_ports'));
+	// auto only where it is the default: an eee=auto from older builds acts as Default
+	const keep = (k, d) => ({ auto: d && _('Automatic'), on: _('On'), off: _('Off') })[get(k, d)] || grey(_('Default'));
+	const pick = k => ({ all: _('All CPUs (%s)').format(ids(cpus)), fast: _('Fast cores only (%s)').format(ids(fast)) })[get(k, 'all')] ||
+		_('CPU %s').format(update.fmtCpus(L.toArray(get(k + '_cpus')).flatMap(v => v.split(' ')).map(Number).sort((a, b) => a - b)));
+	const now = v => Array.isArray(v)
+		? v.length ? v.map(x => x.ok || x.bad ? badge(x.ok, x.text) : E('span', { 'style': 'margin-right:.8em' }, [ x.text ])) : '-' : v || '-';
+	const limit = (k, title, unit) => [ title, get(k) ? get(k) + unit : grey(_('Router default')), use[k] ? use[k] + unit : '-' ];
+	const sec = ' ' + _('seconds'), usec = ' ' + _('microseconds');
+	const group = (title, rows) => table([ title, _('Set to'), _('In use now') ], rows.filter(r => r), '33%');
+	const gov = get('governor', 'performance'), speed = get('link_speed', 'keep'), rfs = get('rfs_flows', '128');
+
+	return [
+		E('div', { 'class': 'cbi-section-descr' }, _('What is chosen under Tuning, and what the router is using.')),
+		group(_('Packet steering'), [
+			[ _('Packet steering'), STEER[steer] || steer, use.steering ? _('Shared on %s').format(use.steering) : _('Not shared') ],
+			steer != 'off' && [ _('Receive CPUs (RPS)'), pick('rps'), now(use.rps) ],
+			steer != 'off' && [ _('Send CPUs (XPS)'), pick('xps'), now(use.xps) ]
+		]),
+		group(_('CPU & interrupts'), [
+			[ _('CPU governor'), gov == 'keep' ? grey(_('Default')) : gov, use.governor || _('Not available on this device.') ],
+			[ _('Port interrupts'), IRQ[get('irq', 'auto')] || grey(_('Default')), now(use.irq) ]
+		]),
+		group(_('Ports'), [
+			[ _('Ports'), sel.length ? sel.join(', ') : _('All'), (st.ports || []).map(p => p.name).filter(n => !sel.length || sel.includes(n)).join(', ') || '-' ],
+			[ _('Link speed'), speed == 'keep' ? _('Automatic') : update.mbps(speed), now(use.link_speed) ],
+			st.ethtool && [ _('Energy Efficient Ethernet'), keep('eee'), now(use.eee) ],
+			st.ethtool && [ _('Flow control (pause frames)'), keep('pause', 'auto'), now(use.pause) ],
+			st.ethtool && [ _('Receive offload (GRO)'), keep('gro'), now(use.gro) ]
+		]),
+		group(_('Connections'), [
+			limit('ct_udp', _('UDP timeout'), sec),
+			limit('ct_udp_stream', _('UDP stream timeout'), sec),
+			limit('ct_tcp', _('TCP timeout'), sec),
+			limit('ct_max', _('Connection table size'), '')
+		]),
+		group(_('Expert'), [
+			steer != 'off' && [ _('Receive flow steering (RFS)'), RFS[rfs] || _('%s flows per queue').format(rfs), now(use.rfs_flows) ],
+			[ _('OpenWrt\'s own packet steering'), get('packet_steering', 'off') == 'keep' ? grey(_('Default')) : _('Off'), now(use.packet_steering) ],
+			limit('backlog', _('Backlog queue length'), ''),
+			limit('budget', _('Packets per poll round'), ''),
+			limit('budget_usecs', _('Poll round time limit'), usec)
+		])
+	];
+}
+
 // the live values: fills the nodes in at from one health answer and the latest status; the CPU
 // columns are the change since the last answer
 function live(first, at) {
@@ -344,6 +379,7 @@ function live(first, at) {
 		last = h;
 		dom.content(at.notes, notes.map(t => E('div', { 'class': 'alert-message warning' }, [ t ])));
 		dom.content(at.ports, portSettings(h.ports || []));
+		dom.content(at.set, settings(st, h));
 		dom.content(at.cpu, table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max'), _('Load'), _('Network load'), _('Packets/s'), _('Dropped') ], cpus.map(function(c) {
 			const i = info[c.id] || {};
 
@@ -360,7 +396,7 @@ function live(first, at) {
 // the live warnings, then one LuCI tab per area of nettune-status. latest() gives the current status
 function tabs(text, health, latest) {
 	const s = sections(text);
-	const at = { notes: E('div'), cpu: E('div', { 'style': 'overflow-x:auto' }), ports: E('div', { 'style': 'margin-top:1em' }) };
+	const at = { notes: E('div'), cpu: E('div', { 'style': 'overflow-x:auto' }), ports: E('div', { 'style': 'margin-top:1em' }), set: E('div') };
 	const draw = live(health, at);
 
 	[ 'uptime', 'load', 'conns', 'limit', 'used' ].forEach(k => at[k] = E('span', [ '-' ]));
@@ -385,9 +421,9 @@ function tabs(text, health, latest) {
 			if (r[0].indexOf('irq ') == 0)
 				p.irq.push({ n: r[0].slice(4), aff: val(r[1], 'cpus'), eff: val(r[1], 'eff') });
 			else if (r[0].indexOf('rx-') == 0)
-				p.rx.push({ cpus: maskCpus(val(r[1], 'rps')), flow: val(r[1], 'flow') });
+				p.rx.push({ cpus: update.maskCpus(val(r[1], 'rps')), flow: val(r[1], 'flow') });
 			else
-				p.tx.push({ cpus: maskCpus(val(r[1], 'xps')) });
+				p.tx.push({ cpus: update.maskCpus(val(r[1], 'xps')) });
 		}
 	});
 
@@ -401,13 +437,7 @@ function tabs(text, health, latest) {
 		]),
 		pane('cpu', _('CPU cores'), at.cpu),
 		pane('ports', _('Port queues & IRQs'), portsPane(ports, cpus, at.ports)),
-		pane('set', _('Config & kernel limits'), [
-			table([ _('Option'), _('Value') ], (s.Settings || []).map(l => {
-				const m = l.match(/^([^=]+)='?(.*?)'?$/);
-				return m ? [ mono(m[1]), m[2] ] : [ l, '' ];
-			})),
-			table([ _('Kernel setting'), _('Value') ], (s.Kernel || []).map(l => { const r = split(l); return [ mono(r[0]), r[1] ]; }))
-		])
+		pane('set', _('Settings'), at.set)
 	]) ]);
 
 	ui.tabs.initTabGroup(root.lastChild.childNodes);
@@ -415,6 +445,7 @@ function tabs(text, health, latest) {
 	// what the page has until the first live answer
 	dom.content(at.notes, E('div', { 'class': 'alert-message warning' }, _('Could not read the live status.')));
 	dom.content(at.cpu, table([ _('CPU'), _('Type'), _('Governor'), _('Current'), _('Max') ], cpu));
+	dom.content(at.set, settings(latest(), health));
 	if (health.cpus)
 		draw(health, latest());
 	poll.add(() => update.health().then(h => h.cpus && draw(h, latest())), 5);
@@ -427,7 +458,8 @@ return view.extend({
 		return Promise.all([
 			L.resolveDefault(callStatus(), {}),
 			L.resolveDefault(callReport(), ''),
-			update.health()
+			update.health(),
+			uci.load('nettune')
 		]);
 	},
 
@@ -460,7 +492,7 @@ return view.extend({
 				tile(_('Tuning'), badge(st.applied, st.applied ? _('Applied') : _('Not applied'))),
 				tile(_('Start at boot'), badge(st.boot, st.boot ? _('Enabled') : _('Disabled'))),
 				tile(_('CPU governor'), st.governor || _('Not available')),
-				tile(_('Packet steering'), st.applied ? STEER[st.steering] || st.steering : _('OpenWrt: %s').format(OWRT[st.packet_steering] || _('On'))),
+				tile(_('Packet steering'), st.applied ? STEER[st.steering] || st.steering : _('OpenWrt: %s').format(update.owrt(st))),
 				tile(_('irqbalance'), IRQBALANCE[st.irqbalance] || st.irqbalance || '-'),
 				tile(_('Flow offloading'), flow[0])
 			]),

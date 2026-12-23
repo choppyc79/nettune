@@ -7,18 +7,6 @@
 'require dom';
 'require nettune.update as update';
 
-// "4-7" style text for a list of CPU objects
-function range(list) {
-	const ids = list.map(c => c.id);
-
-	if (!ids.length)
-		return '-';
-
-	return ids.every((id, i) => !i || id == ids[i - 1] + 1) && ids.length > 1
-		? ids[0] + '-' + ids[ids.length - 1]
-		: ids.join(', ');
-}
-
 // "eth1 (r8169, now 1 Gb/s)"
 function portLabel(p) {
 	return p.speed > 0
@@ -40,12 +28,22 @@ return view.extend({
 			: st.pending ? update.applyNotice(_('Some saved settings are not applied yet.')) : '';
 	},
 
+	// both draw the form again, without what is in use now
+	handleSave(ev) {
+		return this.super('handleSave', [ ev ]).then(() => this.live());
+	},
+
+	handleReset(ev) {
+		return this.super('handleReset', [ ev ]).then(() => this.live());
+	},
+
 	render(data) {
 		const st = data[0];
 		const cpus = st.cpus || [],
 		      ports = st.ports || [],
 		      fast = cpus.filter(c => c.fast),
-		      mixed = fast.length < cpus.length;
+		      mixed = fast.length < cpus.length,
+		      range = l => update.fmtCpus(l.map(c => c.id));
 		let m, s, o;
 
 		const cpuLabel = c => {
@@ -94,14 +92,21 @@ return view.extend({
 			return o;
 		};
 
-		// an optional kernel setting within a sane range; the placeholder is the value in effect now
-		const limit = function(tab, name, title, descr, min, max) {
+		// an optional kernel setting within a sane range, blank for the router's own
+		const limit = function(tab, name, title, unit, descr, min, max) {
 			let o = s.taboption(tab, form.Value, name, title,
-				_('%s %d to %d; blank: router default.').format(descr, min, max));
+				(descr ? descr + ' ' : '') + _('%d to %d.').format(min, max));
 
 			o.datatype = 'range(%d,%d)'.format(min, max);
 			o.optional = true;
-			o.placeholder = (st.sysctl || {})[name];
+			o.placeholder = _('Default');
+			o.renderWidget = function() {
+				const n = form.Value.prototype.renderWidget.apply(this, arguments);
+
+				n.append(E('span', { 'style': 'margin-left:.5em' }, [ unit ]));
+
+				return n;
+			};
 
 			return o;
 		};
@@ -110,25 +115,16 @@ return view.extend({
 			_('The defaults suit most routers. "Default" keeps the firmware\'s own setting.'));
 
 		s = m.section(form.NamedSection, 'main', 'nettune');
-		s.tab('steer', _('Packet steering'));
-		s.tab('cpu', _('CPU & interrupts'));
-		s.tab('nic', _('Ports'));
-		s.tab('ct', _('Connections'));
-		s.tab('expert', _('Expert'));
+		s.tab('steer', _('Packet steering'), _('Shares packet work between the CPUs.'));
+		s.tab('cpu', _('CPU & interrupts'), _('CPU speed, and which CPUs answer the ports.'));
+		s.tab('nic', _('Ports'), _('Link and offload settings, for the ports chosen here.'));
+		s.tab('ct', _('Connections'), _('How long idle connections are remembered, and how many. Leave blank for the router default.'));
+		s.tab('expert', _('Expert'), _('Most routers never need these. Leave a box blank for the router default.'));
 
 		/* packet steering */
 
-		o = s.taboption('steer', form.DummyValue, '_ports', _('Detected ports'));
-		o.cfgvalue = function() {
-			return ports.length
-				? ports.map(p => p.rss
-					? _('%s (%s, %d RX / %d TX, hardware RSS)').format(p.name, p.driver, p.rxq, p.txq)
-					: _('%s (%s, %d RX / %d TX)').format(p.name, p.driver, p.rxq, p.txq)).join(' · ')
-				: _('none');
-		};
-
 		o = s.taboption('steer', form.ListValue, 'steering', _('Packet steering'),
-			_('Shares packet work between the CPUs.'));
+			_('Automatic leaves out ports whose hardware already shares it.'));
 		o.value('auto', _('Automatic (recommended)'));
 		o.value('on', _('On for every port'));
 		o.value('off', _('Off'));
@@ -242,6 +238,8 @@ return view.extend({
 				_('Saves a little power. Turn off if a link keeps dropping.'));
 			keep('nic', 'pause', _('Flow control (pause frames)'),
 				_('Lets each end pause the other. Automatic turns it off while traffic shaping (e.g. SQM) runs.'), true);
+			keep('nic', 'gro', _('Receive offload (GRO)'),
+				_('Joins incoming packets to save CPU.'));
 		}
 		else {
 			o = s.taboption('nic', form.DummyValue, '_ethtool', _('More features'));
@@ -250,16 +248,10 @@ return view.extend({
 
 		/* connections */
 
-		limit('ct', 'ct_udp', _('UDP timeout'),
-			_('Seconds, before a reply.'), 10, 3600);
-
-		limit('ct', 'ct_udp_stream', _('UDP stream timeout'),
-			_('Seconds idle, e.g. a game, call or VPN.'), 30, 3600);
-
-		limit('ct', 'ct_tcp', _('TCP timeout'),
-			_('Seconds idle.'), 300, 432000);
-
-		limit('ct', 'ct_max', _('Connection table size'),
+		limit('ct', 'ct_udp', _('UDP timeout'), _('seconds'), _('Before a reply.'), 10, 3600);
+		limit('ct', 'ct_udp_stream', _('UDP stream timeout'), _('seconds'), _('Idle, e.g. a game, call or VPN.'), 30, 3600);
+		limit('ct', 'ct_tcp', _('TCP timeout'), _('seconds'), _('Idle.'), 300, 432000);
+		limit('ct', 'ct_max', _('Connection table size'), _('connections'),
 			_('New connections are dropped when it is full.'), 1024, 2097152);
 
 		/* expert */
@@ -288,18 +280,9 @@ return view.extend({
 		o.value('keep', _('Default'));
 		o.default = 'off';
 
-		if (st.ethtool)
-			keep('expert', 'gro', _('Receive offload (GRO)'),
-				_('Saves CPU. For the ports selected on the Ports tab.'));
-
-		limit('expert', 'backlog', _('Backlog queue length'),
-			_('Packets queued per CPU before dropping.'), 100, 100000);
-
-		limit('expert', 'budget', _('Packets per poll round'),
-			_('Packets.'), 50, 10000);
-
-		limit('expert', 'budget_usecs', _('Poll round time limit'),
-			_('Microseconds.'), 20000, 100000);  // the kernel's minimum: two ticks, at OpenWrt's 100 Hz
+		limit('expert', 'backlog', _('Backlog queue length'), _('packets'), _('Queued per CPU before dropping.'), 100, 100000);
+		limit('expert', 'budget', _('Packets per poll round'), _('packets'), '', 50, 10000);
+		limit('expert', 'budget_usecs', _('Poll round time limit'), _('microseconds'), '', 20000, 100000);  // the kernel's minimum: two ticks, at OpenWrt's 100 Hz
 
 		const note = E('div', {}, [ this.notice(st) ]);
 
@@ -317,43 +300,32 @@ return view.extend({
 		const text = t => t ? [ E('span', { 'style': 'opacity:.7' }, [ t ]) ] : [];
 
 		const inUse = (st, h) => {
-			const up = (h.ports || []).filter(p => p.up);
-			// one value when all ports share it, else each port's; amber where it is not what nettune set
-			const feature = k => {
-				const l = up.filter(p => p[k] && update.feature(k, p[k].now)), v = p => update.feature(k, p[k].now);
+			const use = update.inUse(st, h);
 
-				if (!l.length)
-					return [];
-				if (l.every(p => p[k].now == l[0][k].now && !update.differs(k, p[k])))
-					return text(_('Now: %s').format(v(l[0])));
-
-				return text(_('Now:')).concat(l.map(p => E('span', update.differs(k, p[k])
-					? { 'class': 'label warning', 'style': 'margin-left:.5em' } : { 'style': 'margin-left:.5em;opacity:.7' }, [ p.name + ' ' + v(p) ])));
-			};
-			const steered = (st.ports || []).filter(p => p.rss || parseInt(p.rps, 16))
-				.map(p => parseInt(p.rps, 16) ? p.name : _('%s (in hardware)').format(p.name));
-			const irqs = (st.ports || []).filter(p => p.irq).map(p => _('%s on CPU %s').format(p.name, p.irq.split(' ').join(', ')));
-
-			if (st.cpus) {
-				now('steering', text(steered.length ? _('Now: receiving shared on %s').format(steered.join(', ')) : _('Now: receiving not shared')));
-				now('irq', text(irqs.length ? _('Now: %s').format(irqs.join('; ')) : ''));
-				now('governor', text(st.governor ? _('Now: %s').format(st.governor) : ''));
-			}
-			if (h.ports)
-				[ [ 'link_speed', 'speed' ], [ 'eee', 'eee' ], [ 'pause', 'pause' ], [ 'gro', 'gro' ] ].forEach(x => now(x[0], feature(x[1])));
 			if (h.conns_max > 0)
-				now('ct_max', text(_('In use: %d (%d%%)').format(h.conns, Math.round(h.conns / h.conns_max * 100))));
-			if (h.cpus)
-				now('backlog', text(_('Dropped since boot: %d').format(h.cpus.reduce((n, c) => n + Number(c.dropped), 0))));
+				use.ct_max = _('%s, %d in use (%d%%)').format(use.ct_max || h.conns_max, h.conns, Math.round(h.conns / h.conns_max * 100));
+			if (h.cpus && use.backlog)
+				use.backlog = _('%s, %d dropped since boot').format(use.backlog, h.cpus.reduce((n, c) => n + Number(c.dropped), 0));
+			if (st.cpus)
+				use.steering = use.steering ? _('receiving shared on %s').format(use.steering) : _('receiving not shared');
+
+			// a port feature is amber where it is not what nettune set
+			Object.keys(use).forEach(k => now(k, !Array.isArray(use[k]) || (use[k].length == 1 && !use[k][0].bad)
+				? text(use[k].length ? _('Now: %s').format(use[k][0].text || use[k]) : '')
+				: use[k].length ? text(_('Now:')).concat(use[k].map(x => E('span', x.bad
+					? { 'class': 'label warning', 'style': 'margin-left:.5em' } : { 'style': 'margin-left:.5em;opacity:.7' }, [ x.text ]))) : []));
 		};
 
 		return m.render().then(node => {
-			inUse(st, data[2]);
+			let last = [ st, data[2] ];
+
+			(this.live = () => inUse(...last))();
 			// keep it live, as Apply re-negotiates the links. For the port list only the label: a
 			// multi-select item also holds the checkbox ui.Dropdown put in it
 			poll.add(() => Promise.all([ L.resolveDefault(callStatus(), {}), update.health() ]).then(([ st, h ]) => {
 				dom.content(note, this.notice(st));
-				inUse(st, h);
+				last = [ st, h ];
+				this.live();
 
 				const field = m.findElement('data-field', 'cbid.nettune.main.nic_ports');
 
