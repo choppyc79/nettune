@@ -21,7 +21,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Setting | Default | Meaning |
 |---|---|---|
 | CPU governor | `performance` | Any governor the device offers, or leave it alone. Without CPU frequency scaling (x86 VMs, some SoCs) the setting is hidden and the governor left alone. |
-| Port interrupts | Automatic | Automatic picks for the router: irqbalance when it is installed and a port uses hardware RSS; otherwise, where some cores are faster than others, each port interrupt goes to its own fast core (as sharing across the fast cores does); otherwise the router's own setup stays. The summary line in syslog shows the pick, e.g. `irq=auto(pin)`. The alternatives are sharing them across chosen CPUs, a CPU for each interrupt (`list irq_map 'eth0=4,7'`: the port's first interrupt on CPU 4, its second on CPU 7), always irqbalance (offered when it is installed), or leaving them as they are. `option irq 'off'` (irqbalance off, nothing pinned) still works but is no longer offered. |
+| Port interrupts | Automatic | Automatic picks for the router: irqbalance when it is installed and a port uses hardware RSS; otherwise, where some cores are faster than others, each port interrupt goes to its own fast core (as sharing across the fast cores does); otherwise the router's own setup stays, irqbalance included. The summary line in syslog shows the pick, e.g. `irq=auto(pin)`. The alternatives are sharing them across chosen CPUs, a CPU for each interrupt (`list irq_map 'eth0=4,7'`: the port's first interrupt on CPU 4, its second on CPU 7), always irqbalance (offered when it is installed), or leaving them as they are. `option irq 'off'` (irqbalance off, nothing pinned) still works but is no longer offered. |
 | Interrupt CPUs | fast cores | Used when sharing: each port interrupt goes to the next CPU in the list. |
 
 **Ports** (all default to Automatic; EEE and flow control need the `ethtool` package)
@@ -31,7 +31,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Ports | The ports the settings below apply to; none selected means all. |
 | Link speed | Automatic (`keep`) leaves it to auto-negotiation, which runs each port at the fastest speed both ends support, and undoes a fixed speed nettune set earlier; a speed set by hand in `/etc/config/network` is left alone. A fixed speed advertises only that speed at full duplex, e.g. hold a 2.5G port at 1 Gb/s. Set as `speed`/`duplex` on the port's netifd device section (one is added if the port has none), so it holds across reboots and re-plugs; Restore puts the section back. The link stays down if the other end does not support it, so only use it for a link that is unstable at its full speed. With `ethtool` the list shows only speeds the ports support, and a port that cannot do the chosen speed is skipped. |
 | Energy Efficient Ethernet | Automatic turns it off on ports that can do 2.5G or more, where it is known to cause link drops, and leaves the others alone. Or on, off, do not change. Changing it re-negotiates the link. |
-| Flow control (pause frames) | Automatic turns it off when a traffic shaper runs on any interface, whatever set it up (SQM, qosify, QoS-Ex, a `tc` script): any queue discipline other than the kernel's own defaults, such as `cake`, `htb` or `hfsc`. It is checked at Apply and about 10 seconds after an interface or settings change, so the link re-negotiates once when a shaper is first found. It then stays off, also across reboots, until an Apply finds no shaper. Or on, off, do not change. Changing it re-negotiates the link. |
+| Flow control (pause frames) | Automatic turns it off when a traffic shaper runs on any interface, whatever set it up (SQM, qosify, QoS-Ex, a `tc` script): any queue discipline other than the kernel's own defaults, such as `cake`, `htb` or `hfsc`. It is checked at Apply and about 10 seconds after an interface or settings change, so the link re-negotiates once when a shaper is first found. It then stays off, also across reboots, until an Apply finds no shaper. EEE, flow control and link speed are each set once per Apply or boot: a driver that does not keep one is not asked again on network events, as each try would drop the link. If one is lost after a network restart or a cable re-plug (Intel `igb` turns receiving pause back on), press Apply. Or on, off, do not change. Changing it re-negotiates the link. |
 
 **Connections** (all empty by default, which leaves the value alone)
 
@@ -47,7 +47,7 @@ Everything is chosen on the Tuning tab and stored in `/etc/config/nettune`. The 
 | Setting | Default | Meaning |
 |---|---|---|
 | Receive flow steering (RFS) | Light (128) | Flows per RX queue: off, 128, 1024 or 8192. Another value set with uci is kept and shown. Only helps traffic that ends on the router itself. |
-| OpenWrt's own packet steering | turned off | It rewrites the masks on network events. |
+| OpenWrt's own packet steering | turned off | It rewrites the masks on network events. With "Do not change" and OpenWrt's steering on, nettune puts its own back each time, with a log line. |
 | Receive offload (GRO) | do not change | On or off, on the ports selected on the Ports tab. Needs `ethtool`. |
 | Backlog queue length | empty | `net.core.netdev_max_backlog` |
 | Packets per poll round | empty | `net.core.netdev_budget` |
