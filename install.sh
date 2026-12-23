@@ -146,4 +146,6 @@ rm -f /etc/r6s-tune.state
 
 rm -f /tmp/luci-indexcache.*
 rm -rf /tmp/luci-modulecache/
+# LuCI puts this file's time in its JS URLs, so browsers fetch the new files, not their cached ones
+for d in /lib/apk/db/installed /usr/lib/opkg/status; do [ -f "$d" ] && touch "$d"; done
 /etc/init.d/rpcd reload
