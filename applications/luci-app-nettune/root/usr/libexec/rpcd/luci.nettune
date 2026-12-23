@@ -89,7 +89,6 @@ status() {
 	for dev in $(nt_ports); do
 		d=/sys/class/net/$dev
 		drv=$(readlink "$d/device/driver"); drv=${drv##*/}
-		set -- "$d"/queues/rx-*
 		json_add_object ""
 		json_add_string name "$dev"
 		json_add_string driver "$drv"
@@ -97,10 +96,7 @@ status() {
 		json_add_string link "$(r "$d/operstate")"
 		json_add_string speed "$(r "$d/speed")"
 		json_add_string speeds "$(nt_speeds "$dev")"
-		json_add_int rxq $#
 		json_add_string rps "$(ormask "$d"/queues/rx-*/rps_cpus)"
-		set -- "$d"/queues/tx-*
-		json_add_int txq $#
 		json_add_string xps "$(ormask "$d"/queues/tx-*/xps_cpus)"
 		# CPUs currently taking the port's interrupts
 		json_add_string irq "$(for i in $(nt_irqs "$dev"); do
@@ -137,7 +133,8 @@ want() {
 health() {
 	local a c d dev f i=0 n s v w sel user nice sys idle io irq soft steal _
 	[ -f /var/run/nettune.applied ] && a=1
-	json_add_boolean applied "${a:-0}"
+	json_add_string uptime "$(cut -d. -f1 /proc/uptime)"
+	json_add_string load "$(cut -d' ' -f1-3 /proc/loadavg)"
 	json_add_string conns "$(r /proc/sys/net/netfilter/nf_conntrack_count)"
 	json_add_string conns_max "$(r /proc/sys/net/netfilter/nf_conntrack_max)"
 
@@ -157,7 +154,7 @@ health() {
 		json_add_int id "$c"
 		json_add_string total $((user + nice + sys + idle + io + irq + soft + steal))
 		json_add_string idle $((idle + io))
-		json_add_string soft "$soft"
+		json_add_int mhz $(($(r "$NT_CPU/cpu$c/cpufreq/scaling_cur_freq" || echo 0) / 1000))
 		eval "json_add_string packets \"\$pkts$c\"; json_add_string dropped \"\$drop$c\""
 		json_close_object
 	done </proc/stat

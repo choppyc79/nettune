@@ -19,15 +19,10 @@ function range(list) {
 		: ids.join(', ');
 }
 
-// 2500 -> "2.5 Gb/s", 100 -> "100 Mb/s"
-function mbps(v) {
-	return v >= 1000 ? '%s Gb/s'.format(v / 1000) : '%d Mb/s'.format(v);
-}
-
 // "eth1 (r8169, now 1 Gb/s)"
 function portLabel(p) {
 	return p.speed > 0
-		? _('%s (%s, now %s)').format(p.name, p.driver, mbps(p.speed))
+		? _('%s (%s, now %s)').format(p.name, p.driver, update.mbps(p.speed))
 		: '%s (%s)'.format(p.name, p.driver);
 }
 
@@ -35,7 +30,7 @@ const callStatus = rpc.declare({ object: 'luci.nettune', method: 'status' });
 
 return view.extend({
 	load() {
-		return Promise.all([ L.resolveDefault(callStatus(), {}), uci.load('nettune') ]);
+		return Promise.all([ L.resolveDefault(callStatus(), {}), uci.load('nettune'), update.health() ]);
 	},
 
 	// Save & Apply only re-applies while tuning is applied, so say when it is not
@@ -115,42 +110,30 @@ return view.extend({
 			_('The defaults suit most routers. "Default" keeps the firmware\'s own setting.'));
 
 		s = m.section(form.NamedSection, 'main', 'nettune');
-		s.tab('steer', _('Packet steering'));
-		s.tab('cpu', _('CPU & interrupts'));
+		s.tab('cpu', _('CPU & steering'));
 		s.tab('nic', _('Ports'));
 		s.tab('ct', _('Connections'));
 		s.tab('expert', _('Expert'));
 
-		/* packet steering */
+		/* CPU and steering */
 
-		o = s.taboption('steer', form.DummyValue, '_ports', _('Detected ports'));
-		o.cfgvalue = function() {
-			return ports.length
-				? ports.map(p => p.rss
-					? _('%s (%s, %d RX / %d TX, hardware RSS)').format(p.name, p.driver, p.rxq, p.txq)
-					: _('%s (%s, %d RX / %d TX)').format(p.name, p.driver, p.rxq, p.txq)).join(' · ')
-				: _('none');
-		};
-
-		o = s.taboption('steer', form.ListValue, 'steering', _('Packet steering'),
+		o = s.taboption('cpu', form.ListValue, 'steering', _('Packet steering'),
 			_('Shares packet work between the CPUs.'));
 		o.value('auto', _('Automatic (recommended)'));
 		o.value('on', _('On for every port'));
 		o.value('off', _('Off'));
 		o.default = 'auto';
 
-		pick('steer', 'rps', _('Receive CPUs (RPS)'),
+		pick('cpu', 'rps', _('Receive CPUs (RPS)'),
 			_('CPUs for incoming packets.'), [ 'steering', 'auto', 'on' ]);
 
-		pick('steer', 'xps', _('Send CPUs (XPS)'),
+		pick('cpu', 'xps', _('Send CPUs (XPS)'),
 			_('CPUs for outgoing packets, on ports with several TX queues.'), [ 'steering', 'auto', 'on' ]);
-
-		/* CPU and interrupts */
 
 		// without cpufreq there is nothing to choose, and start leaves the governor alone
 		if (st.governors) {
 			o = s.taboption('cpu', form.ListValue, 'governor', _('CPU governor'),
-				_('Performance is steadiest for network traffic. Now: %s.').format(st.governor));
+				_('Performance is steadiest for network traffic.'));
 			st.governors.split(/\s+/).filter(g => g).forEach(g => o.value(g));
 			o.value('keep', _('Default'));
 			o.default = 'performance';
@@ -239,7 +222,7 @@ return view.extend({
 		o = s.taboption('nic', form.ListValue, 'link_speed', _('Link speed'),
 			_('Fix a speed only to steady an unstable link; the other end must support it.'));
 		o.value('keep', _('Automatic (recommended)'));
-		(speeds.length ? speeds : [ 10, 100, 1000, 2500, 5000, 10000 ]).forEach(v => o.value(String(v), mbps(v)));
+		(speeds.length ? speeds : [ 10, 100, 1000, 2500, 5000, 10000 ]).forEach(v => o.value(String(v), update.mbps(v)));
 		o.default = 'keep';
 
 		if (st.ethtool) {
@@ -308,17 +291,63 @@ return view.extend({
 
 		const note = E('div', {}, [ this.notice(st) ]);
 
+		// what is in use now, beside each setting; found afresh each time, as Save draws the form again
+		const now = (name, body) => {
+			const f = m.findElement('data-field', 'cbid.nettune.main.' + name);
+			const w = f && f.querySelector('.cbi-value-field > div');
+
+			if (!w)
+				return;
+			if (!w.lastElementChild.classList.contains('nettune-now'))
+				w.append(E('span', { 'class': 'nettune-now', 'style': 'margin-left:1em' }));
+			dom.content(w.lastElementChild, body);
+		};
+		const text = t => t ? [ E('span', { 'style': 'opacity:.7' }, [ t ]) ] : [];
+
+		const inUse = (st, h) => {
+			const up = (h.ports || []).filter(p => p.up);
+			// one value when all ports share it, else each port's; amber where it is not what nettune set
+			const feature = k => {
+				const l = up.filter(p => p[k] && update.feature(k, p[k].now)), v = p => update.feature(k, p[k].now);
+
+				if (!l.length)
+					return [];
+				if (l.every(p => p[k].now == l[0][k].now && !update.differs(k, p[k])))
+					return text(_('Now: %s').format(v(l[0])));
+
+				return text(_('Now:')).concat(l.map(p => E('span', update.differs(k, p[k])
+					? { 'class': 'label warning', 'style': 'margin-left:.5em' } : { 'style': 'margin-left:.5em;opacity:.7' }, [ p.name + ' ' + v(p) ])));
+			};
+			const steered = (st.ports || []).filter(p => p.rss || parseInt(p.rps, 16))
+				.map(p => parseInt(p.rps, 16) ? p.name : _('%s (in hardware)').format(p.name));
+			const irqs = (st.ports || []).filter(p => p.irq).map(p => _('%s on CPU %s').format(p.name, p.irq.split(' ').join(', ')));
+
+			if (st.cpus) {
+				now('steering', text(steered.length ? _('Now: receiving shared on %s').format(steered.join(', ')) : _('Now: receiving not shared')));
+				now('irq', text(irqs.length ? _('Now: %s').format(irqs.join('; ')) : ''));
+				now('governor', text(st.governor ? _('Now: %s').format(st.governor) : ''));
+			}
+			if (h.ports)
+				[ [ 'link_speed', 'speed' ], [ 'eee', 'eee' ], [ 'pause', 'pause' ], [ 'gro', 'gro' ] ].forEach(x => now(x[0], feature(x[1])));
+			if (h.conns_max > 0)
+				now('ct_max', text(_('In use: %d (%d%%)').format(h.conns, Math.round(h.conns / h.conns_max * 100))));
+			if (h.cpus)
+				now('backlog', text(_('Dropped since boot: %d').format(h.cpus.reduce((n, c) => n + Number(c.dropped), 0))));
+		};
+
 		return m.render().then(node => {
-			// the speeds above are from page load; keep them live, as Apply re-negotiates the links.
-			// Only the label: a multi-select item also holds the checkbox ui.Dropdown put in it
-			poll.add(() => L.resolveDefault(callStatus(), {}).then(st => {
+			inUse(st, data[2]);
+			// keep it live, as Apply re-negotiates the links. For the port list only the label: a
+			// multi-select item also holds the checkbox ui.Dropdown put in it
+			poll.add(() => Promise.all([ L.resolveDefault(callStatus(), {}), update.health() ]).then(([ st, h ]) => {
 				dom.content(note, this.notice(st));
+				inUse(st, h);
 
 				const field = m.findElement('data-field', 'cbid.nettune.main.nic_ports');
 
 				(st.ports || []).forEach(p => field && field.querySelectorAll('li[data-value="%s"]'.format(p.name))
 					.forEach(li => (li.querySelector('label') || li).textContent = portLabel(p)));
-			}), 15);
+			}), 10);
 
 			return E([], [
 				update.banner(),

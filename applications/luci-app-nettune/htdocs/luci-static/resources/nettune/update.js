@@ -11,6 +11,7 @@ const RETRY = 300000;
 
 const callCheck = rpc.declare({ object: 'luci.nettune', method: 'check' });
 const callService = rpc.declare({ object: 'luci.nettune', method: 'service', params: [ 'action' ] });
+const callHealth = rpc.declare({ object: 'luci.nettune', method: 'health' });
 const SERVICE_ERROR = {
 	start: _('Failed to apply nettune: %s'),
 	stop: _('Failed to turn off and restore nettune: %s'),
@@ -18,7 +19,25 @@ const SERVICE_ERROR = {
 	disable: _('Failed to disable nettune at boot: %s')
 };
 
+const NOW = { on: _('On'), off: _('Off'), rx: _('Receive only'), tx: _('Send only') };
+
 return baseclass.extend({
+	// live counters and port settings; {} when they cannot be read
+	health: () => L.resolveDefault(callHealth(), {}),
+
+	// 2500 -> "2.5 Gb/s", 100 -> "100 Mb/s"
+	mbps: v => v >= 1000 ? _('%s Gb/s').format(v / 1000) : _('%d Mb/s').format(v),
+
+	// $k=speed|eee|pause|gro of a port as text, '' while it is not known
+	feature(k, v) {
+		return k == 'speed' ? (v > 0 ? this.mbps(v) : '') : NOW[v] || '';
+	},
+
+	// the port reports something else than nettune set
+	differs(k, x) {
+		return !!(x && x.want && x.now != x.want && this.feature(k, x.now));
+	},
+
 	// { installed, latest, available, via }, or null when update_check is 0 or GitHub cannot be
 	// reached. GitHub is asked once per login: the answer is kept against the LuCI session, so
 	// every page and browser tab shares it. force asks again, even with update_check off
