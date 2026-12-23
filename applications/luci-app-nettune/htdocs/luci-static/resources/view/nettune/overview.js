@@ -3,10 +3,12 @@
 'require rpc';
 'require ui';
 'require dom';
+'require poll';
 'require nettune.update as update';
 
 const callStatus = rpc.declare({ object: 'luci.nettune', method: 'status' });
 const callReport = rpc.declare({ object: 'luci.nettune', method: 'report', expect: { text: '' } });
+const callHealth = rpc.declare({ object: 'luci.nettune', method: 'health' });
 const ro = !L.hasViewPermission() || null;
 
 const STEER = { auto: _('Automatic'), on: _('On'), off: _('Off') };
@@ -230,8 +232,76 @@ function portsPane(ports, cpus) {
 	]);
 }
 
-// one LuCI tab per area of nettune-status
-function tabs(text) {
+const NOW = { on: _('On'), off: _('Off'), rx: _('Receive only'), tx: _('Send only') };
+const mbps = v => v >= 1000 ? '%s Gb/s'.format(v / 1000) : '%d Mb/s'.format(v);
+
+// a port's own state; green when it is what nettune set, amber when it is not
+function match(x, fmt) {
+	const now = x && fmt(x.now);
+
+	if (!now)
+		return '-';
+	if (!x.want)
+		return now;
+
+	return x.now == x.want ? badge(true, now) : badge(false, _('%s, set to %s').format(now, fmt(x.want)));
+}
+
+// live health of the router; the CPU columns are the change since the last call
+function healthPane(first) {
+	const node = E('div');
+	let last = first, dropped = false;
+
+	function draw(h) {
+		const was = {}, notes = [];
+		const bad = (h.ports || []).filter(p => p.up && [ p.speed, p.eee, p.pause, p.gro ].some(x => x && x.want && x.now != x.want && x.now != 'unknown'));
+
+		(last.cpus || []).forEach(c => was[c.id] = c);
+
+		const cpus = (h.cpus || []).map(function(c) {
+			const o = was[c.id] || c, d = k => c[k] - o[k], t = d('total');
+			const pc = v => t > 0 ? '%d%%'.format(Math.round(v / t * 100)) : '…';
+
+			dropped = dropped || d('dropped') > 0;
+
+			// /proc/stat counts in hundredths of a second
+			return [ _('CPU %s').format(c.id), pc(t - d('idle')), pc(d('soft')), t > 0 ? String(Math.round(d('packets') / t * 100)) : '…', c.dropped ];
+		});
+		const full = h.conns_max > 0 ? Math.round(h.conns / h.conns_max * 100) : 0;
+
+		if (!h.applied)
+			notes.push([ '', _('nettune is not applied.') ]);
+		else if (bad.length)
+			notes.push([ 'warning', _('Not as set: %s. The driver or the other end may not support it.').format(bad.map(p => p.name).join(', ')) ]);
+		else
+			notes.push([ 'success', _('Port settings are in place.') ]);
+		if (dropped)
+			notes.push([ 'warning', _('Packets are being dropped. Raise the backlog queue length under Tuning > Expert.') ]);
+		if (full >= 90)
+			notes.push([ 'warning', _('The connection table is nearly full. Raise its size under Tuning > Connections.') ]);
+
+		last = h;
+		dom.content(node, [
+			E('div', {}, notes.map(n => E('div', { 'class': 'alert-message ' + n[0] }, [ n[1] ]))),
+			table([ _('Port'), _('Link'), _('Link drops'), _('EEE'), _('Flow control'), _('GRO') ], (h.ports || []).map(p => [
+				p.name,
+				p.up ? match(p.speed, v => v > 0 ? mbps(v) : '') : _('down'),
+				p.drops || '-'
+			].concat([ p.eee, p.pause, p.gro ].map(x => p.up ? match(x, v => NOW[v]) : '-')))),
+			table([ _('CPU'), _('Load'), _('Network load'), _('Packets/s'), _('Dropped') ], cpus),
+			table([ _('Connections'), _('Limit'), _('Used') ], [ [ h.conns || '-', h.conns_max || '-', h.conns_max > 0 ? full + '%' : '-' ] ])
+		]);
+	}
+
+	draw(first);
+	// only while its tab shows
+	poll.add(() => node.closest('[data-tab-active="true"]') ? L.resolveDefault(callHealth(), {}).then(h => h.cpus && draw(h)) : Promise.resolve(), 5);
+
+	return node;
+}
+
+// one LuCI tab per area of nettune-status, after the live one
+function tabs(text, health) {
 	const s = sections(text);
 	const cpu = (s.CPU || []).map(function(l) {
 		const m = l.trim().match(/^cpu(\S+)\s+(\S+)\s+(\S+)\s+(\S+) MHz \(max (\S+)\)/);
@@ -262,6 +332,7 @@ function tabs(text) {
 	const cpus = (s.CPU || []).map(l => (l.match(/^cpu(\d+)/) || [])[1]).filter(x => x != null).map(Number);
 
 	const root = E('div', {}, E('div', {}, [
+		health.cpus ? pane('health', _('Health'), healthPane(health)) : '',
 		pane('sys', _('Router & services'), [
 			table([ _('Item'), _('Value') ], (s.System || []).map(split)),
 			table([ _('Service'), _('State') ], (s.Services || []).map(l => { const r = split(l); return [ r[0], states(r[1]) ]; }))
@@ -277,7 +348,7 @@ function tabs(text) {
 		])
 	]));
 
-	ui.tabs.initTabGroup(root.firstChild.childNodes);
+	ui.tabs.initTabGroup(root.firstChild.querySelectorAll(':scope > [data-tab]'));
 
 	return root;
 }
@@ -286,7 +357,8 @@ return view.extend({
 	load() {
 		return Promise.all([
 			L.resolveDefault(callStatus(), {}),
-			L.resolveDefault(callReport(), '')
+			L.resolveDefault(callReport(), ''),
+			L.resolveDefault(callHealth(), {})
 		]);
 	},
 
@@ -348,7 +420,7 @@ return view.extend({
 			]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', _('Diagnostics')),
-				status ? tabs(status) : E('em', _('Could not run /usr/sbin/nettune-status.'))
+				status ? tabs(status, data[2]) : E('em', _('Could not run /usr/sbin/nettune-status.'))
 			])
 		]);
 	},

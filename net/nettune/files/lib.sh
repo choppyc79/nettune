@@ -31,6 +31,25 @@ nt_speeds() {
 		grep -o '[0-9]*base' | sed 's/base//' | sort -nu | xargs
 }
 
+# $1=port $2=eee|pause|gro -> on|off (pause: "rx tx autoneg", each on|off; needs ethtool)
+nt_nic() {
+	local v
+	case "$2" in
+		# without a link, negotiated pause reads off (r8169) whatever it will be: count it as on
+		pause) ethtool -a "$1" 2>/dev/null |
+			awk -v up="$(cat "/sys/class/net/$1/carrier" 2>/dev/null)" '/^Auto/ { a = $2 } /^RX:/ { r = $2 } /^TX:/ { t = $2 }
+				END { if (up != 1 && a != "off") r = t = "on"
+					print (r == "on" ? "on" : "off"), (t == "on" ? "on" : "off"), (a == "off" ? "off" : "on") }'
+			return ;;
+		# unknown while the port can't answer yet (r8169 before it opens), so it is still set;
+		# otherwise the status alone, as some drivers keep listing advertised modes when off.
+		# By its value, as ethtool 6.15 (OpenWrt 25.12) prints it without the "EEE status:" label
+		eee)   v=$(ethtool --show-eee "$1" 2>/dev/null) || { echo unknown; return; }
+			echo "$v" | grep -q 'enabled - ' ;;
+		gro)   ethtool -k "$1" 2>/dev/null | grep -q '^generic-receive-offload: on' ;;
+	esac && echo on || echo off
+}
+
 # physical Ethernet ports: have a driver and no DEVTYPE (wlan, dsa, bridge, vlan all set one)
 nt_ports() {
 	local d

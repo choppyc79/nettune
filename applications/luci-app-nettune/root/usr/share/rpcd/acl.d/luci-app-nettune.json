@@ -3,7 +3,7 @@
 		"description": "Grant access to nettune",
 		"read": {
 			"ubus": {
-				"luci.nettune": [ "status", "report", "log", "check", "update_status" ]
+				"luci.nettune": [ "status", "health", "report", "log", "check", "update_status" ]
 			},
 			"uci": [ "nettune" ]
 		},

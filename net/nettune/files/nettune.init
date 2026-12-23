@@ -96,24 +96,6 @@ auto() { [ -n "$NT_WHY$booting" ] && [ "$NT_WHY" != LuCI ]; }
 tried() { auto && grep -qxF "$1 $(cat "/sys/class/net/$1/ifindex") $2" "$TRIED" 2>/dev/null; }
 made() { echo "$1 $(cat "/sys/class/net/$1/ifindex") $2" >>"$TRIED"; }
 
-# $1=port $2=eee|pause|gro -> on|off (pause: "rx tx autoneg", each on|off)
-nic_get() {
-	case "$2" in
-		# without a link, negotiated pause reads off (r8169) whatever it will be: count it as on
-		pause) "$ETHTOOL" -a "$1" 2>/dev/null |
-			awk -v up="$(cat "/sys/class/net/$1/carrier" 2>/dev/null)" '/^Auto/ { a = $2 } /^RX:/ { r = $2 } /^TX:/ { t = $2 }
-				END { if (up != 1 && a != "off") r = t = "on"
-					print (r == "on" ? "on" : "off"), (t == "on" ? "on" : "off"), (a == "off" ? "off" : "on") }'
-			return ;;
-		# unknown while the port can't answer yet (r8169 before it opens), so it is still set;
-		# otherwise the status alone, as some drivers keep listing advertised modes when off.
-		# By its value, as ethtool 6.15 (OpenWrt 25.12) prints it without the "EEE status:" label
-		eee)   v=$("$ETHTOOL" --show-eee "$1" 2>/dev/null) || { echo unknown; return; }
-			echo "$v" | grep -q 'enabled - ' ;;
-		gro)   "$ETHTOOL" -k "$1" 2>/dev/null | grep -q '^generic-receive-offload: on' ;;
-	esac && echo on || echo off
-}
-
 # $1=port $2=eee|pause|gro $3=on|off (pause: $3=rx $4=tx $5=autoneg; just rx: all three; no $5, from before 3.4: on)
 nic_set() {
 	case "$2" in
@@ -131,7 +113,7 @@ nic_set() {
 # and keep the old value in the snapshot as a "#nic" line
 nic_put() {
 	local cur
-	cur=$(nic_get "$1" "$2")
+	cur=$(nt_nic "$1" "$2")
 	case "$cur" in "$3"|"$3 $3 "*) return 0 ;; esac
 	[ "$2" != gro ] && tried "$1" "$2=$3" && return 0
 	[ "$cur" = unknown ] || grep -q "^#nic $1 $2 " "$STATE" || echo "#nic $1 $2 $cur" >>"$STATE"
@@ -389,7 +371,7 @@ snap() {
 		[ -n "$ETHTOOL" ] || continue
 		# not what the port reports for these two: pause changes with each negotiation
 		echo "eee=$(nic_want "$dev" eee) pause=$(nic_want "$dev" pause)"
-		case "$gro" in on|off) nic_get "$dev" gro ;; esac
+		case "$gro" in on|off) nt_nic "$dev" gro ;; esac
 	done
 }
 

@@ -1,6 +1,7 @@
 #!/bin/sh
 # /usr/libexec/rpcd/luci.nettune - ubus object luci.nettune for luci-app-nettune
 #   status  tuning state, CPUs and ports as JSON
+#   health  live counters: CPU load and drops, connections, port settings against what is set
 #   report  text of /usr/sbin/nettune-status
 #   log     the last 200 nettune lines of the system log
 #   check   installed version against the one on GitHub main
@@ -124,6 +125,73 @@ status() {
 	json_close_array
 }
 
+# $1=eee|pause|gro: on or off when nettune sets it, else nothing
+want() {
+	local v
+	v=$(uci -q get "nettune.main.$1")
+	[ "$1${v:-auto}" = pauseauto ] && grep -qsx '#shaper' /etc/nettune.state && v=off
+	case "$v" in on|off) echo "$v" ;; esac
+}
+
+# strings, as the counters can outgrow a 32-bit int
+health() {
+	local a c d dev f i=0 n s v w sel user nice sys idle io irq soft steal _
+	[ -f /var/run/nettune.applied ] && a=1
+	json_add_boolean applied "${a:-0}"
+	json_add_string conns "$(r /proc/sys/net/netfilter/nf_conntrack_count)"
+	json_add_string conns_max "$(r /proc/sys/net/netfilter/nf_conntrack_max)"
+
+	# softnet_stat: a line per online CPU, in hex: packets, dropped, ..., 13th the CPU number
+	while read -r v; do
+		# shellcheck disable=SC2086
+		set -- $v
+		c=$i; [ -n "${13}" ] && c=$((0x${13}))
+		local "pkts$c=$((0x$1))" "drop$c=$((0x$2))"
+		i=$((i + 1))
+	done </proc/net/softnet_stat
+	json_add_array cpus
+	while read -r n user nice sys idle io irq soft steal _; do
+		c=${n#cpu}
+		case "$n" in cpu[0-9]*) ;; *) continue ;; esac
+		json_add_object ""
+		json_add_int id "$c"
+		json_add_string total $((user + nice + sys + idle + io + irq + soft + steal))
+		json_add_string idle $((idle + io))
+		json_add_string soft "$soft"
+		eval "json_add_string packets \"\$pkts$c\"; json_add_string dropped \"\$drop$c\""
+		json_close_object
+	done </proc/stat
+	json_close_array
+
+	sel=$(uci -q get nettune.main.nic_ports)
+	json_add_array ports
+	for dev in $(nt_ports); do
+		d=/sys/class/net/$dev
+		w=; case " ${sel:-$dev} " in *" $dev "*) w=$a ;; esac
+		json_add_object ""
+		json_add_string name "$dev"
+		json_add_boolean up "$(yn [ "$(r "$d/carrier")" = 1 ])"
+		json_add_string drops "$(r "$d/carrier_down_count")"
+		json_add_object speed
+		json_add_string now "$(r "$d/speed")"
+		v=$(uci -q get nettune.main.link_speed); s=$(nt_speeds "$dev")
+		case "$v" in ''|*[!0-9]*) v= ;; esac
+		# start leaves out a port that can't do the speed, or with ethtool does not say
+		[ -n "$w" ] && [ -n "$v" ] && { [ -n "$s" ] || ! command -v ethtool >/dev/null; } && case " ${s:-$v} " in *" $v "*) json_add_string want "$v" ;; esac
+		json_close_object
+		command -v ethtool >/dev/null && for f in eee pause gro; do
+			v=$(nt_nic "$dev" "$f")
+			case "$v" in "on on "*) v=on ;; "off off "*) v=off ;; "on off "*) v=rx ;; "off on "*) v=tx ;; esac
+			json_add_object "$f"
+			json_add_string now "$v"
+			[ -n "$w" ] && json_add_string want "$(want "$f")"
+			json_close_object
+		done
+		json_close_object
+	done
+	json_close_array
+}
+
 report() {
 	json_add_string text "$(/usr/sbin/nettune-status 2>&1)"
 }
@@ -215,10 +283,10 @@ service() {
 cur=$(r "$VER")
 
 case "$1" in
-	list) echo '{ "status": {}, "report": {}, "check": {}, "update": {}, "update_status": {}, "log": {}, "service": { "action": "str" } }' ;;
+	list) echo '{ "status": {}, "health": {}, "report": {}, "check": {}, "update": {}, "update_status": {}, "log": {}, "service": { "action": "str" } }' ;;
 	call)
 		case "$2" in
-			status|report|log|check|update|update_status) json_init; "$2"; json_dump ;;
+			status|health|report|log|check|update|update_status) json_init; "$2"; json_dump ;;
 			service) service; json_dump ;;
 		esac
 		;;
