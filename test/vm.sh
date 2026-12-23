@@ -143,7 +143,12 @@ eee() { vm 'for p in eth0 eth1; do ethtool --show-eee $p; done | grep -oE "enabl
 eq 'eee default: as the firmware has it' "$(eee)" 'enabled enabled'
 vm 'uci set nettune.main.eee=off; uci set nettune.main.nic_ports=eth1; uci commit nettune; /etc/init.d/nettune start; sleep 3'
 eq 'eee off: only on the chosen port' "$(eee)" 'enabled disabled'
+vm 'uci set nettune.main.nic_ports=eth0; uci commit nettune; /etc/init.d/nettune start; sleep 3'
+eq 'eee off: back on the port no longer chosen' "$(eee)" 'disabled enabled'
 vm 'uci -q delete nettune.main.nic_ports; uci commit nettune; /etc/init.d/nettune start; sleep 3'
+vm 'uci set nettune.main.eee=auto; uci commit nettune; /etc/init.d/nettune start; sleep 3'
+eq 'eee auto, from older builds: as the firmware has it' "$(eee)" 'enabled enabled'
+vm 'uci set nettune.main.eee=off; uci commit nettune; /etc/init.d/nettune start; sleep 3'
 eq 'auto pause: left alone without a shaper' "$(nic -a RX)" 'on on'
 chk 'auto irq: pin' 'logread -e nettune | tail -n 1 | grep -qF "irq=auto(pin)"'
 # shellcheck disable=SC2016

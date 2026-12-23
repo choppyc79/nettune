@@ -492,12 +492,14 @@ start_service() {
 			k=$((k + 1))
 		done
 
-		# NIC features, on the selected ports (none selected = all of them)
+		# NIC features, on the selected ports (none selected = all of them); one no longer selected
+		# gets its own back
 		[ -n "$ETHTOOL" ] && case " ${nic_ports:-$dev} " in *" $dev "*)
 			for f in eee pause gro; do
 				v=$(nic_want "$dev" "$f")
 				case "$v" in on|off) nic_put "$dev" "$f" "$v" ;; keep) nic_back "$f" "$dev" ;; esac
 			done ;;
+			*) nic_back '' "$dev" ;;
 		esac
 
 		[ -n "$quiet" ] || logger -t nettune "$dev: $drv rxq=$nq${hw:+ rss} rps=$m${pinned:+ irq=${pinned%,}}$nic"
@@ -505,10 +507,10 @@ start_service() {
 	done
 	sysctl_put net.core.rps_sock_flow_entries "$c"
 
-	# a port feature back to "Do not change" gets its value from before nettune back
+	# a port feature back to "Default" gets its value from before nettune back
 	for f in eee pause gro; do
 		eval "v=\$$f"
-		case "$v" in on|off|auto) ;; *) nic_back "$f" ;; esac
+		case "$f$v" in *on|*off|pauseauto) ;; *) nic_back "$f" ;; esac
 	done
 
 	for f in $NT_SYSCTL; do
